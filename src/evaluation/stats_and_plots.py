@@ -546,8 +546,10 @@ def analyze_evaluation_records(
     ast_ci_l = rq1_libro.get("ast_ci_95", [0.0, 0.0])
     latex_rq1 = rf"""\begin{{table}}[t]
 \centering
+\small
 \caption{{RQ1: Bug-Reproducing Test Validity --- Raw Diff (Control) vs. AST Edit Script (Treatment), $N={rq1_strict['n_total']}$.}}
 \label{{tab:rq1_validity}}
+\resizebox{{\textwidth}}{{!}}{{%
 \begin{{tabular}}{{lrrrr}}
 \toprule
 Validity Criterion & Raw Diff (95\% CI) & AST Edit Script (95\% CI) & Both Valid & McNemar $p$ \\
@@ -555,7 +557,8 @@ Validity Criterion & Raw Diff (95\% CI) & AST Edit Script (95\% CI) & Both Valid
 Strict Assertion-Only (Primary) & {rq1_strict['raw_rate']*100:.1f}\% [{raw_ci_s[0]*100:.1f}, {raw_ci_s[1]*100:.1f}] & {rq1_strict['ast_rate']*100:.1f}\% [{ast_ci_s[0]*100:.1f}, {ast_ci_s[1]*100:.1f}] & {rq1_strict['both_valid']} & {rq1_strict['p_value']:.4f} \\
 Differential Fail/Pass (Secondary) & {rq1_libro['raw_rate']*100:.1f}\% [{raw_ci_l[0]*100:.1f}, {raw_ci_l[1]*100:.1f}] & {rq1_libro['ast_rate']*100:.1f}\% [{ast_ci_l[0]*100:.1f}, {ast_ci_l[1]*100:.1f}] & {rq1_libro['both_valid']} & {rq1_libro['p_value']:.4f} \\
 \bottomrule
-\end{{tabular}}
+\end{{tabular}}%
+}}
 \end{{table}}
 """
     (figures_dir / "table_rq1.tex").write_text(latex_rq1, encoding="utf-8")

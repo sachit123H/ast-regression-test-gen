@@ -24,6 +24,7 @@
 \usepackage{natbib}
 \setlength{\bibsep}{3.5pt}
 \setlength{\textfloatsep}{12pt plus 2pt minus 2pt}
+\emergencystretch=2.5em
 \usepackage{tikz}
 \usetikzlibrary{shapes.geometric, arrows.meta, positioning}
 \bibliographystyle{plainnat}
@@ -90,14 +91,13 @@ Autonomous LLM-based testing agents can automate post-fix test backfilling, but 
 This thesis isolates this representational choice by constructing an empirically controlled A/B experiment between raw unified \texttt{git diff}s (Control) and normalized GumTree~\citep{falleri2014fine} Abstract Syntax Tree (AST) edit scripts (Treatment).
 All other agent components---system prompts, tool surfaces, execution feedback signals, and retry budgets---are held byte-for-byte identical.
 Following our pre-registered screening protocol, we drew candidate bug fixes from Defects4J v2.0.1~\citep{just2014defects4j} across its two foundational projects: Apache Commons-Lang and Commons-Math (139 bugs scanned).
-Enforcing our 3-filter curation pipeline (clean container builds, single-method fix localization, and successful GumTree AST parsing) yielded an initial 80-bug manifest (40 Lang, 40 Math).
-Following an automated batch execution audit, 15 late-stage Math bugs affected by runtime API rate-limiting/quota exhaustion were excluded under a documented protocol to preserve experimental integrity, resulting in a clean, fully evaluated benchmark of 65 bugs (40 Lang, 25 Math).
-We evaluated all $N=65$ bugs end-to-end in an audited pilot benchmark under both conditions (130 total multi-turn agentic trials) and investigated three core research questions:
-(i)~\textbf{RQ1 (Validity):} Under strict assertion-only verification (primary criterion), raw diffs achieved a 32.3\% (21/65) validity rate compared to 18.5\% (12/65) for over-normalized AST edit scripts (exact McNemar $p = 0.0225$); under the looser LIBRO fail/pass criterion (secondary), raw diffs achieved 41.5\% (27/65) versus 24.6\% (16/65) ($p = 0.0127$).
-(ii)~\textbf{RQ2 (Diagnostic Quality):} Over the jointly valid strict-assertion paired subset ($N_{\text{paired}} = 10$), both representations yielded nearly identical Fault Diagnosability Gain (mean Ochiai FDG 0.5047 for raw diff vs.\ 0.5039 for AST, $\Delta = -0.0008$, paired Wilcoxon $W = 3.0$, $p = 0.6250$, $\hat{A}_{12} = 0.500$, exact sign test $p = 0.6250$ across 1 AST win, 6 exact ties, and 3 raw-diff wins), confirming practical equivalence well within any reasonable margin. Globally across all $N=65$ bugs, the Intention-to-Treat Expected Diagnosability Gain ($E[\text{FDG}]$) decisively favors raw diffs (0.1654 vs.\ 0.0933, paired Wilcoxon $W = 25.0$, $p = 0.0148$, $\hat{A}_{12} = 0.428$, a 77.3\% advantage).
-(iii)~\textbf{RQ3 (Efficiency):} Normalized AST edit scripts reduced total token consumption by 13.5\% (mean 22,505 vs.\ 26,027 tokens) with comparable iteration dynamics (2.94 vs.\ 2.97 mean attempts).
-Detailed failure-mode and pipeline audits reveal that our evaluated GumTree normalizer stripped subtree bodies down to bare node types across all 65 bugs and retained spurious class-header churn in 49/65 bugs, depriving the LLM of operand literals and forcing overconstrained assertion hallucinations (\texttt{FAIL\_FAIL}, 67.3\% of AST failures).
-Our findings demonstrate that preserving lexical literals and enclosing-method context within structural change representations is essential for agentic test synthesis, motivating both our patched literal-preserving normalizer and hybrid representations that fuse lexical diffs with structural syntax typing.
+An initial 65-bug pilot study using \texttt{gpt-4o} (\texttt{configs/pilot\_65.yaml}, 40 Lang and 25 Math after 15 API-quota-aborted trials) served as a lossy-normalizer ablation: because GumTree v3.0.0 JSON omitted nested subtrees and retained class-header noise without upfront method inlining, raw diffs outperformed over-normalized AST scripts (32.3\% vs.\ 18.5\% strict assertion validity, exact McNemar $p = 0.0225$).
+Motivated by these diagnostic findings, we patched the GumTree normalizer to recover operand literals and filter header churn, enabled bounded pre-fix enclosing-method body inlining in both arms, tightened single-method span filtering, and executed our primary clean study across \textbf{$N=75$ Defects4J single-method bugs} (38 Lang, 37 Math; 150 multi-turn trials, 0 execution aborts) using \texttt{gpt-5.2} (\texttt{configs/experiment.yaml}, \texttt{temperature = 0.0}).
+Across the finalized 75-bug benchmark, we investigate three core research questions:
+(i)~\textbf{RQ1 (Validity):} Under strict assertion-only verification (primary criterion), non-lossy AST edit scripts achieved \textbf{58.7\%} (44/75, 95\% CI [47.4, 69.1]) validity compared to \textbf{57.3\%} (43/75, 95\% CI [46.1, 67.9]) for raw diffs (exact McNemar $p = 1.0000$; combined union 54/75 = 72.0\%); under the broader LIBRO fail/pass criterion (secondary), AST edit scripts reached \textbf{68.0\%} (51/75) versus \textbf{64.0\%} (48/75) ($p = 0.6636$; union 60/75 = 80.0\%), while reducing wrong-oracle \texttt{FAIL\_FAIL} assertions from 19 (70.4\% of failures) to 14 (58.3\%).
+(ii)~\textbf{RQ2 (Diagnostic Quality):} Over the strict-assertion jointly valid paired subset ($N_{\text{paired}} = 33$), both representations delivered nearly identical Fault Diagnosability Gain (mean Ochiai FDG 0.5150 for raw diff vs.\ 0.5131 for AST, $\Delta = -0.0019$, paired Wilcoxon $p = 0.4990$, $\hat{A}_{12} = 0.497$, 3 AST wins / 26 ties / 4 raw-diff wins), while substantially improving practical localization over the passing-test baseline ($\text{acc@}1$: $14 \to 21$ / $20$; $\text{acc@}3$: $26 \to 27$ / $28$; mAP: $0.5599 \to 0.5950$ / $0.5977$). Globally across all $N=75$ bugs, Expected Diagnosability Gain ($E[\text{FDG}]$) shows parity under both strict (0.2955 vs.\ 0.2942, $p = 0.6819$) and differential (0.3295 vs.\ 0.3429, $p = 0.8036$) criteria.
+(iii)~\textbf{RQ3 (Efficiency):} Non-lossy AST edit scripts incurred a \textbf{+21.7\% mean token overhead} (21,976 vs.\ 18,057 tokens/trial; 1.65M vs.\ 1.35M total), slightly more attempts (2.21 vs.\ 2.09), and nearly identical wall time (42.42s vs.\ 40.89s), driven by more frequent \texttt{get\_context} calls (1.61 calls/trial across 59/75 trials vs.\ 1.32 across 50/75 trials) to recover surrounding textual context absent from AST edit scripts.
+Our findings demonstrate that preserving lexical literals and inlining enclosing-method context completely closes the earlier pilot's AST validity deficit, achieving validity and diagnostic parity with raw diffs at the cost of higher context-retrieval token overhead.
 \end{abstract}
 
 \tableofcontents
@@ -141,7 +141,8 @@ This post-fix framing directly models four realistic industrial software enginee
 
 In all four settings, the fix already exists and is presumed correct.
 We adopt raw unified diffs as our experimental Control because they are the universal baseline provided by version control systems and represent the standard textual input to code-generation agents.
-While we initially sought to hold information content constant and vary only structural framing, our post-study audit reveals that over-normalizing AST edit scripts inadvertently stripped operand literals and subtree tokens relative to unified diffs---an important methodological confound that explains the RQ1 validity gap and directly motivates literal-preserving normalization and hybrid representations (\Cref{sec:discussion}).
+An initial 65-bug \texttt{gpt-4o} pilot study (\texttt{configs/pilot\_65.yaml}, \texttt{data/results/}) revealed that over-normalizing AST edit scripts inadvertently stripped operand literals and retained class-header noise relative to unified diffs, depressing AST validity (32.3\% vs.\ 18.5\% strict, $p = 0.0225$).
+Building on that diagnostic ablation, our primary 75-bug \texttt{gpt-5.2} study (\texttt{configs/experiment.yaml}) pairs a patched literal-preserving GumTree normalizer with upfront pre-fix enclosing-method inlining in both arms, establishing representational parity on validity and fault localization while isolating the remaining context-retrieval efficiency tradeoff (\Cref{sec:discussion}).
 
 \paragraph{Repository Naming Context and Scope Clarification.}
 We explicitly clarify that our open-source replication repository and local workspace carry the directory name \texttt{ast-regression-test-gen}.
@@ -210,40 +211,37 @@ Both codebases compile with rapid, deterministic execution cycles under Defects4
 Other Defects4J projects were intentionally excluded from our benchmark due to complex, platform-dependent runtime side-effects that would confound prompt representation effects: JFreeChart requires active X11/Xvfb display server emulators for headless Java AWT rendering; Joda-Time requires strict, process-wide timezone and locale pinning (\texttt{America/New\_York}, \texttt{en\_US.UTF-8}) that cause non-deterministic test failures across subshells; and Closure Compiler requires customized Ant memory allocations (\texttt{-Xmx2048m}) and multi-pass compiler flags.
 By focusing on Commons-Lang and Commons-Math, our benchmark establishes a clean, self-contained, and deterministic experimental testbed that strictly isolates prompt representation effects under automated double-sandbox verification without confounding runtime side effects.
 
-As reported in Table~\ref{tab:curation}, scanning all 139 available bugs across Commons-Lang and Commons-Math yielded an initial curated benchmark of 80 bugs (40 Lang and 40 Math).
-Only 3 bugs failed GumTree AST parsing (all in Lang: Lang-2, Lang-4, and Lang-36, due to legacy Java syntax structures), and 56 bugs were excluded due to multi-method or multi-file modifications, leaving a single-method evaluation corpus.
-During batch execution, 15 late-stage Math bugs (Math-48 through Math-75) encountered runtime infrastructure termination due to OpenAI API rate-limiting/quota exhaustion (HTTP 429), leaving pre-fix sandbox trials incomplete.
-To adhere strictly to empirical software engineering standards and avoid contaminating RQ1 validity with infrastructure aborts, all 15 incomplete bugs were formally excluded in \texttt{data/exclusion\_log.json} rather than misclassified as agent test generation failures.
-Crucially, project-level sensitivity analysis confirms consistent directional effects across both completed subsets under the strict-assertion criterion: Commons-Lang ($N=40$) achieved 32.5\% (13/40) validity under raw diff vs.\ 17.5\% (7/40) under AST edit scripts (+15.0 percentage points; McNemar $p = 0.1094$), while Commons-Math ($N=25$) achieved 32.0\% (8/25) vs.\ 20.0\% (5/25) (+12.0 percentage points; McNemar $p = 0.2500$).
-Both projects independently exhibit substantial raw-diff advantages, demonstrating that excluding Math-48..75 due to API quota exhaustion did not reverse or manufacture the primary RQ1 trend.
-Because non-parametric tests on $N_{\text{paired}}=10$ strict-paired cases with six exact ties have limited sensitivity to small effects, we report exact win/tie/loss counts alongside paired Wilcoxon $p$-values.
-This audit produced a rigorously verified pilot evaluation benchmark of 65 bugs (40 Commons-Lang and 25 Commons-Math), evaluated across 130 full multi-turn agentic trials.
+As reported in Table~\ref{tab:curation}, scanning 139 Defects4J bugs across Apache Commons-Lang (64 active bugs across \texttt{Lang-1..65}) and Commons-Math (75 scanned bugs across \texttt{Math-1..75}) under our tightened single-method span bounds (\texttt{regex\_\allowbreak method\_\allowbreak span\_\allowbreak bounds}) excluded 61 multi-method or multi-class fixes (23 Lang, 38 Math) and 3 GumTree AST parse failures (\texttt{Lang-2}, \texttt{Lang-4}, \texttt{Lang-36}), with 0 build failures.
+This clean curation pipeline (\texttt{data/\allowbreak curated\_bugs\_clean.json}, \texttt{data/\allowbreak exclusion\_log\_clean.json}) produced a rigorously verified primary benchmark of \textbf{75 single-method bugs} (38 Commons-Lang and 37 Commons-Math), executed across 150 complete multi-turn \texttt{gpt-5.2} trials with \textbf{0 execution aborts}.
+
+\textbf{Relationship to the initial 65-bug pilot ablation.}
+Prior to this clean 75-bug experiment, an initial 65-bug \texttt{gpt-4o} pilot (\texttt{configs/\allowbreak pilot\_65.yaml}, \texttt{data/\allowbreak exclusion\_log.json}) screened an 80-bug manifest (40 Lang, 40 Math), of which 15 late-stage Math bugs (\texttt{Math-48..75}) aborted due to OpenAI API quota exhaustion (429), leaving 65 completed bugs (40 Lang, 25 Math; 130 trials).
+In that lossy-AST pilot without upfront method inlining, raw diffs outperformed over-normalized AST scripts across both projects under strict assertion validity (overall 32.3\% [21/65] vs.\ 18.5\% [12/65], $p = 0.0225$; Lang 32.5\% [13/40] vs.\ 17.5\% [7/40]; Math 32.0\% [8/25] vs.\ 20.0\% [5/25]).
+For our main 75-bug \texttt{gpt-5.2} rerun (\texttt{configs/\allowbreak experiment.yaml}), we resolved the API retry backoff, removed 5 borderline multi-method bugs identified by span-bounds auditing (\texttt{Lang-50}, \texttt{Lang-63}, \texttt{Math-35}, \texttt{Math-46}, \texttt{Math-68}), patched the GumTree normalizer, and recovered all previously aborted \texttt{Math-48..75} single-method bugs cleanly.
 
 \paragraph{Multi-SWE-bench Contamination-Check Scope and Exclusion Criteria.}
-To mitigate the Defects4J pre-training contamination risk anticipated in our research proposal, we also engineered a curation and audit pipeline for post-cutoff Java pull requests from Multi-SWE-bench~\citep{multiswebench2025} (\texttt{src/dataset/multi\_swe\_bench.py}).
-Following advisor guidance requiring explicit written exclusion criteria prior to benchmark construction, we implemented a five-stage filter: (1) excluding issue descriptions leaking JUnit test code (\texttt{@Test}, \texttt{assertEquals}), (2) excluding PRs modifying non-Java files, test files, or more than one production file, (3) excluding multi-method or class-level patches, (4) excluding deterministic base-patch checkout failures, and (5) excluding GumTree parse failures, with full instance-level audit logging to \texttt{data/swe\_bench\_exclusion\_log.json}.
-Scanning all 128 available Java instances across 9 repositories yielded \textbf{18 curated single-method Java PRs} spanning 7 repositories (\texttt{alibaba/fastjson2}, \texttt{apache/dubbo}, \texttt{elastic/logstash}, \texttt{fasterxml/jackson-core}, \texttt{fasterxml/jackson-databind}, \texttt{google/gson}, and \texttt{googlecontainertools/jib}), persisted in \texttt{data/multi\_swe\_java.json} (Table~\ref{tab:curation_multiswe}).
-Per-repository containerized LLM trial execution and differential oracle evaluation on these 18 Multi-SWE-bench instances remain deferred beyond the primary Defects4J pilot run due to API quota constraints; accordingly, all empirical results in this thesis strictly reflect the 65 audited Defects4J bugs, with Multi-SWE-bench execution documented as an explicit external-validity limitation and implemented next step (\Cref{sec:threats,sec:future_work}).
+To mitigate the Defects4J pre-training contamination risk anticipated in our research proposal, we also engineered a curation and audit pipeline for post-cutoff Java pull requests from Multi-SWE-bench~\citep{multiswebench2025} (\texttt{src/\allowbreak dataset/\allowbreak multi\_swe\_bench.py}).
+Following advisor guidance requiring explicit written exclusion criteria prior to benchmark construction, we implemented a five-stage filter: (1) excluding issue descriptions leaking JUnit test code (\texttt{@Test}, \texttt{assertEquals}), (2) excluding PRs modifying non-Java files, test files, or more than one production file, (3) excluding multi-method or class-level patches, (4) excluding deterministic base-patch checkout failures, and (5) excluding GumTree parse failures, with full instance-level audit logging to \texttt{data/\allowbreak swe\_bench\_exclusion\_log.json}.
+Scanning all 128 available Java instances across 9 repositories yielded \textbf{18 curated single-method Java PRs} spanning 7 repositories (\texttt{alibaba/fastjson2}, \texttt{apache/dubbo}, \texttt{elastic/logstash}, \texttt{fasterxml/jackson-core}, \texttt{fasterxml/jackson-databind}, \texttt{google/gson}, and \texttt{googlecontainertools/jib}), persisted in \texttt{data/\allowbreak multi\_swe\_java.json} (Table~\ref{tab:curation_multiswe}).
+Per-repository containerized LLM trial execution and differential oracle evaluation on these 18 Multi-SWE-bench instances remain deferred beyond the primary 75-bug Defects4J evaluation due to per-repository build environments; accordingly, all primary empirical results in this thesis reflect the 75 audited Defects4J bugs, with Multi-SWE-bench execution documented as an explicit external-validity limitation and implemented next step (\Cref{sec:threats,sec:future_work}).
 
 \input{table_curation_multiswe.tex}
 
 \begin{table}[t]
 \centering
-\caption{Dataset curation and execution audit across Defects4J projects.}
+\caption{Clean dataset curation and execution audit across Defects4J projects (\texttt{configs/experiment.yaml}, \texttt{data/exclusion\_log\_clean.json}).}
 \label{tab:curation}
 \begin{tabular}{lrrr}
 \toprule
 Filter / Screening Step & Lang & Math & Total \\
 \midrule
-Total Defects4J bugs scanned & 65 & 74 & 139 \\
+Total Defects4J bugs scanned (\texttt{Lang-1..65}, \texttt{Math-1..75}) & 64 & 75 & 139 \\
 Excluded: Build / test execution failed (Filter 1) & 0 & 0 & 0 \\
-Excluded: Multi-method / multi-class fix (Filter 2) & 22 & 34 & 56 \\
+Excluded: Multi-method / multi-class fix (Filter 2) & 23 & 38 & 61 \\
 Excluded: GumTree AST parsing failed (Filter 3) & 3 & 0 & 3 \\
+Excluded: API quota / execution aborts & 0 & 0 & 0 \\
 \midrule
-\emph{Pre-Execution Curated Manifest} & \emph{40} & \emph{40} & \emph{80} \\
-Excluded: API quota exhaustion during batch run (Filter 4) & 0 & 15 & 15 \\
-\midrule
-\textbf{Final Clean Evaluated Benchmark} & \textbf{40} & \textbf{25} & \textbf{65} \\
+\textbf{Final Clean Evaluated Benchmark} & \textbf{38} & \textbf{37} & \textbf{75} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -280,14 +278,12 @@ Rather than single-shot prompt generation, our framework implements an autonomou
 \end{figure}
 
 Both Control and Treatment share the exact same system prompt, tool definitions (\texttt{get\_context}, \texttt{run\_test}), and retry ceiling ($K=5$).
-To maintain strict context symmetry across both experimental arms in the executed benchmark, both representations were anchored with enclosing-method identifier metadata and pre-fix boundary line numbers, paired with on-demand source retrieval via \texttt{get\_context}.
-In the evaluated 130 trials, we chose on-demand retrieval rather than pre-loading full method bodies into the opening prompt so that oversized methods (frequently exceeding 200--400 lines) would not inflate opening token budgets or create formatting asymmetries.
-Empirical audit across all 130 persisted trial JSONs confirms that agents invoked \texttt{get\_context} at least once in 100.0\% of trials (130/130, averaging \textbf{1.59} retrieval calls per trial overall: 1.66 for \texttt{raw\_diff} and 1.52 for \texttt{ast\_edit}; zero trials skipped retrieval).
-Following subsequent advisor guidance recommending direct upfront method context (\emph{enclosing method context + change representation}), we have also implemented bounded enclosing-method body inlining in \texttt{src/agent/prompts.py} and \texttt{src/agent/loop.py} (gated by \texttt{inline\_enclosing\_method}) for future ablation (\Cref{sec:internal_validity}).
-The change block pre-loaded into the opening user turn of the evaluated benchmark switches strictly between:
+To eliminate first-turn blind spots identified during the earlier 65-bug pilot (where agents skipped upfront method bodies and invoked \texttt{get\_context} in 100.0\% of all 130 trials, averaging 1.59 calls/trial: 1.66 for \texttt{raw\_diff} vs.\ 1.52 for \texttt{ast\_edit}), our primary 75-bug \texttt{gpt-5.2} configuration (\texttt{inline\_enclosing\_method: true}) symmetrically pre-loads both enclosing-method identifier metadata and the bounded pre-fix enclosing method body into the opening prompt (\texttt{src/agent/prompts.py}).
+Even with upfront method inlining, empirical audit across the 150 rerun trials (\texttt{data/results\_rerun/trials/}) shows that agents still invoked \texttt{get\_context} on demand to inspect class fields, imports, overloaded sibling methods, and return types---doing so more frequently under \texttt{ast\_edit} (1.61 calls/trial across 59/75 trials) than under \texttt{raw\_diff} (1.32 calls/trial across 50/75 trials).
+The change block pre-loaded into the opening user turn switches strictly between:
 \begin{itemize}[leftmargin=*]
-  \item \textbf{Control (\texttt{raw\_diff}):} Enclosing-method identifier metadata + on-demand \texttt{get\_context} + verbatim unified git diff.
-  \item \textbf{Treatment (\texttt{ast\_edit}):} Enclosing-method identifier metadata + on-demand \texttt{get\_context} + normalized GumTree AST edit script.
+  \item \textbf{Control (\texttt{raw\_diff}):} Inlined pre-fix enclosing method + on-demand \texttt{get\_context} + verbatim unified git diff.
+  \item \textbf{Treatment (\texttt{ast\_edit}):} Inlined pre-fix enclosing method + on-demand \texttt{get\_context} + non-lossy normalized GumTree AST edit script.
 \end{itemize}
 
 Feedback after each attempt consists of three programmatic signals:
@@ -303,16 +299,16 @@ To guarantee experimental validity and eliminate triggering-test data leakage, t
   \item \textbf{Filesystem confinement:} The MCP server operates in a dedicated pre-fix directory. Path arguments in \texttt{get\_context} are checked via \texttt{Path.resolve()} to block path traversal (\texttt{..}), symlinks, and absolute paths to the post-fix repository.
   \item \textbf{Triggering-test redaction:} Defects4J's ground-truth triggering tests (\texttt{tests.trigger}) are physically redacted from test classes (method bodies replaced with stubs) and blocked by path denylists in \texttt{get\_context}.
 \end{enumerate}
-This double isolation is verified before every experiment by an automated test suite (\texttt{scripts/verify\_isolation.py}).
+This double isolation is verified before every experiment by an automated test suite (\texttt{scripts/\allowbreak verify\_isolation.py}), which confirmed 75/75 clean pre-fix checkouts with zero missing workspaces or isolation violations (\texttt{data/\allowbreak results\_rerun/\allowbreak isolation\_audit.json}).
 
 \subsection{GumTree Normalization}\label{sec:gumtree}
 
 GumTree v3.0.0~\citep{falleri2014fine} generates tree differences between pre-fix and post-fix files.
 Raw GumTree output includes internal node identifiers and character offsets (e.g., \texttt{[1450,1475]}, \texttt{\#42}) that introduce token overhead without semantic value.
-In the evaluated 130 trials, our initial normalizer stripped these positional artifacts and summarized multi-line \texttt{tree} fields into four operation categories: \texttt{UPDATE}, \texttt{INSERT}, \texttt{DELETE}, and \texttt{MOVE}.
-However, because GumTree v3.0.0 \texttt{textdiff -f JSON} emits only root node descriptors in its \texttt{tree} attribute without nested child subtrees, post-hoc inspection revealed that \texttt{subtree\_summary} was empty across all 65 bugs in \texttt{data/curated\_bugs.json}, and 49/65 bugs (75.4\%) retained balanced class-header \texttt{TypeDeclaration} churn (\texttt{Modifier}, \texttt{TYPE\_DECLARATION\_KIND}, \texttt{SimpleName}).
-Following this audit, we patched \texttt{src/ast\_diff/gumtree\_normalizer.py} to recover lexical source snippets directly from GumTree character offsets (including \texttt{MOVE} operations) and cancel balanced \texttt{TypeDeclaration}/\texttt{MethodDeclaration} header noise while preserving genuine body edits.
-Running our verification audit (\texttt{scripts/audit\_normalizer\_80.py}, recorded in \texttt{data/normalizer\_audit\_80.json}) across all 80 curated bugs confirms 80/80 clean parses with \textbf{0} zero-action scripts, \textbf{0} empty subtree summaries, and \textbf{0} header-noise actions.
+Our initial normalizer stripped positional artifacts and summarized multi-line \texttt{tree} fields into four operation categories: \texttt{UPDATE}, \texttt{INSERT}, \texttt{DELETE}, and \texttt{MOVE}.
+However, in the earlier 65-bug \texttt{gpt-4o} pilot (130 trials), because GumTree v3.0.0 \texttt{textdiff -f JSON} emits only root node descriptors in its \texttt{tree} attribute without nested child subtrees, post-hoc inspection revealed that \texttt{subtree\_summary} was empty across all 65 pilot bugs (\texttt{data/curated\_bugs.json}), and 49/65 pilot bugs (75.4\%) retained balanced class-header \texttt{TypeDeclaration} churn (\texttt{Modifier}, \texttt{TYPE\_DECLARATION\_KIND}, \texttt{SimpleName}).
+To resolve this lossy-normalization confound prior to the primary 75-bug \texttt{gpt-5.2} experiment, we patched \texttt{src/ast\_diff/gumtree\_normalizer.py} to recover lexical source snippets directly from GumTree character offsets (including \texttt{MOVE} operations) and cancel balanced \texttt{TypeDeclaration}/\texttt{MethodDeclaration} header noise while preserving genuine body edits (\texttt{filter\_ast\_header\_noise: true}).
+Verification across all 80 pre-clean candidate bugs (\texttt{scripts/audit\_normalizer\_80.py}, \texttt{data/normalizer\_audit\_80.json}) confirmed 80/80 clean parses with \textbf{0} zero-action scripts, \textbf{0} empty subtree summaries, and \textbf{0} header-noise actions, guaranteeing non-lossy AST edit scripts across all 75 bugs of the main rerun.
 
 \subsection{Differential Execution Oracle}\label{sec:oracle}
 
@@ -343,26 +339,26 @@ We also measure empirical localization gain: Mean Average Precision change ($\De
 
 \textbf{Passing+failing baseline suite construction.}
 Following \citet{an2022fdg}, realistic SBFL baseline spectra must incorporate both failing and passing tests so that covered lines receive informative non-binary suspiciousness weights rather than collapsing to 1.0 when $e_p = 0$.
-Accordingly, we extended \texttt{src/evaluation/pipeline.py} (\texttt{include\_passing\_baseline\_tests: true}, \texttt{configs/pilot\_65.yaml}) to sample up to 12 verified non-triggering passing tests round-robin from \texttt{tests.relevant} alongside all Defects4J failing triggering tests (\texttt{tests.trigger}).
-Across the 30 valid-bug spectra in \texttt{data/results/spectra/*.json}, 29 incorporate all triggering failing tests plus 12 verified passing baseline tests, while \texttt{Lang-57} uniquely contains 11 failing triggering tests and zero non-triggering relevant tests in Defects4J.
-Because passing tests distinguish frequently executed non-faulty lines from fault-correlated lines, Ochiai and DStar ($*=2$) naturally diverge across all strict-paired bugs.
+Accordingly, we configured \texttt{src/evaluation/pipeline.py} (\texttt{include\_passing\_baseline\_tests: true}, \texttt{fdg\_use\_full\_relevant\_suite: true}, \texttt{fdg\_suite\_timeout\_sec: 300} in \texttt{configs/experiment.yaml}) to execute all verified non-triggering passing tests discovered across \texttt{tests.relevant} (subject to the 300\,s per-bug suite timeout) alongside all Defects4J failing triggering tests (\texttt{tests.trigger}).
+Across the 60 LIBRO-valid bug spectra persisted in \texttt{data/results\_rerun/spectra/*.json} (30 Lang, 30 Math), 32 completed the full \texttt{tests.relevant} passing suite while 28 reached the 300\,s suite timeout after collecting 37--97 verified passing baseline tests; only \texttt{Lang-57} uniquely contains 11 failing triggering tests and zero non-triggering relevant tests in Defects4J.
+Because passing tests distinguish frequently executed non-faulty lines from fault-correlated lines, Ochiai and DStar ($*=2$) naturally diverge across strict-paired bugs.
 
 \subsubsection{Hypothesis Testing and Non-Parametric Paired Evaluation}
 
 \begin{itemize}[leftmargin=*]
-  \item \textbf{RQ1 (Validity):} Analyzed with the exact two-sided McNemar's test~\citep{mcnemar1947note} on paired binary outcomes ($N=65$), reporting strict assertion-only validity (\texttt{VALID\_ASSERTION}) as primary and LIBRO fail/pass (\texttt{VALID\_ASSERTION} $\cup$ \texttt{VALID\_EXCEPTION}) as secondary.
-  \item \textbf{RQ2 (Diagnostic Quality):} Evaluated via non-parametric methods on the strict-assertion jointly valid paired subset ($N_{\text{paired}} = 10$): paired Wilcoxon signed-rank test, exact two-sided binomial sign test over discordant pairs, exact win/tie/loss counts, and Vargha--Delaney $\hat{A}_{12}$ effect size~\citep{vargha2000a12}.
-  \item \textbf{Practical Parity Summary:} Because $p > 0.05$ alone does not establish equivalence and six of ten strict-paired cases produce exact zero differences, we report exact win/tie/loss counts (1 AST win / 6 ties / 3 raw wins) alongside the observed magnitude bounds across discordant pairs ($\Delta\text{FDG} \in [-0.0085, +0.0009]$).
+  \item \textbf{RQ1 (Validity):} Analyzed with the exact two-sided McNemar's test~\citep{mcnemar1947note} and 95\% Wilson confidence intervals on paired binary outcomes ($N=75$), reporting strict assertion-only validity (\texttt{VALID\_ASSERTION}) as primary and differential / LIBRO fail/pass (\texttt{VALID\_ASSERTION} $\cup$ \texttt{VALID\_EXCEPTION}) as secondary.
+  \item \textbf{RQ2 (Diagnostic Quality):} Evaluated via non-parametric methods on the strict-assertion jointly valid paired subset ($N_{\text{paired}} = 33$, with secondary LIBRO paired reporting on $N_{\text{LIBRO}} = 39$): paired Wilcoxon signed-rank test, exact two-sided binomial sign test over discordant pairs, exact win/tie/loss counts, rank-biserial correlation $r_{\text{rb}}$, BCa 95\% bootstrap confidence intervals (10,000 resamples), and Vargha--Delaney $\hat{A}_{12}$ effect size~\citep{vargha2000a12}.
+  \item \textbf{Practical Parity Summary:} Because $p > 0.05$ alone does not establish equivalence and 26 of 33 strict-paired cases produce exact zero differences, we report exact win/tie/loss counts (3 AST wins / 26 ties / 4 raw wins) alongside BCa 95\% CIs ($[-0.0072, +0.0000]$) and the observed discordant magnitude range ($\Delta\text{FDG} \in [-0.0425, +0.0056]$).
 \end{itemize}
 
 \subsubsection{Spectra Coverage Reconciliation and Paired Subset Formation}\label{sec:spectra_reconciliation}
 
-Across all $N=65$ evaluated bugs, exactly 30 bugs produced at least one valid BRT satisfying the broader LIBRO criterion (21 in Commons-Lang, 9 in Commons-Math).
-For each of these 30 bugs, execution coverage was measured over \texttt{classes.relevant} on the pre-fix checkout using Cobertura against the passing+failing baseline suite and persisted in \texttt{data/results/spectra/<bug\_key>.json}.
-Of these 30 bugs, exactly 10 bugs produced valid strict-assertion BRTs under \emph{both} Control (raw diff) and Treatment (AST edit) conditions (5 in Lang: \texttt{Lang-14, 21, 38, 49, 52}; 5 in Math: \texttt{Math-5, 17, 35, 43, 46}).
-These 10 bugs form our primary strict-assertion paired diagnostic subset ($N_{\text{paired}} = 10$) used for conditional FDG and Wilcoxon testing.
-An additional 3 bugs (\texttt{Lang-6, Lang-57, Math-34}) produced valid tests under both conditions using exception-based failure (\texttt{VALID\_EXCEPTION}), expanding the secondary LIBRO paired subset to 13.
-The remaining 17 spectra files correspond to bugs where only one condition generated a LIBRO-valid test (14 raw-only valid, 3 AST-only valid), contributing to global Intention-to-Treat Expected Diagnosability Gain ($E[\text{FDG}]$, \Cref{sec:expected_fdg}).
+Across all $N=75$ evaluated bugs, exactly 60 bugs (80.0\% union: 30 in Commons-Lang, 30 in Commons-Math) produced at least one valid BRT satisfying the differential LIBRO criterion.
+For each of these 60 bugs, execution coverage was measured over \texttt{classes.relevant} on the pre-fix checkout using Cobertura against the passing+failing baseline suite and persisted in \texttt{data/results\_rerun/spectra/<bug\_key>.json}.
+Of these 60 bugs, exactly 33 bugs produced valid strict-assertion BRTs under \emph{both} Control (\texttt{raw\_diff}) and Treatment (\texttt{ast\_edit}) conditions (16 in Lang: \texttt{Lang-3, 9, 14, 17, 18, 21, 28, 38, 40, 45, 48, 49, 52, 55, 57, 61}; 17 in Math: \texttt{Math-2, 5, 9, 11, 15, 19, 20, 25, 27, 34, 42, 43, 45, 55, 56, 59, 75}).
+These 33 bugs form our primary strict-assertion paired diagnostic subset ($N_{\text{paired}} = 33$) used for conditional FDG and Wilcoxon testing.
+An additional 6 bugs (\texttt{Lang-1, 5, 19, 37, 54}; \texttt{Math-61}) produced valid tests under both conditions when exception-based failures (\texttt{VALID\_EXCEPTION}) are included, expanding the secondary LIBRO paired subset to $N_{\text{LIBRO}} = 39$.
+The remaining 21 spectra files correspond to discordant LIBRO-valid cases (12 AST-only valid, 9 raw-only valid), contributing alongside invalid cases to global Intention-to-Treat Expected Diagnosability Gain ($E[\text{FDG}]$, \Cref{sec:expected_fdg}).
 
 %% ============================================================
 \section{Results}\label{sec:results}
@@ -370,54 +366,63 @@ The remaining 17 spectra files correspond to bugs where only one condition gener
 
 \subsection{RQ1: Bug-Reproducing Test Validity}\label{sec:res_rq1}
 
-Table~\ref{tab:rq1_validity} and Figure~\ref{fig:rq1} summarize BRT validity across all $N=65$ clean Defects4J bugs spanning Lang and Math.
+Table~\ref{tab:rq1_validity} and Figure~\ref{fig:rq1} summarize BRT validity across all $N=75$ clean Defects4J bugs spanning Commons-Lang (38 bugs) and Commons-Math (37 bugs) under \texttt{gpt-5.2} (\texttt{configs/\allowbreak experiment.yaml}, 150 trials).
 
 \input{table_rq1.tex}
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=0.75\textwidth]{rq1_validity_comparison.png}
-  \caption{RQ1: Bug-reproducing test validity rate comparison across all $N=65$ bugs.}
+  \caption{RQ1: Bug-reproducing test validity rate comparison across all $N=75$ bugs (\texttt{gpt-5.2}, \texttt{configs/experiment.yaml}).}
   \label{fig:rq1}
 \end{figure}
 
-Under the primary strict assertion-only criterion (requiring an explicit \texttt{AssertionError} or \texttt{ComparisonFailure} on pre-fix and pass on post-fix), raw diffs achieved a validity rate of \textbf{32.3\%} (21/65) compared to \textbf{18.5\%} (12/65) for normalized AST edit scripts (exact McNemar $p = 0.0225$).
-Under the broader LIBRO differential execution criterion (including runtime exceptions, secondary metric), raw diffs maintained a statistically significant lead of \textbf{41.5\%} (27/65) versus \textbf{24.6\%} (16/65) ($p = 0.0127$).
+Under the primary strict assertion-only criterion (requiring an explicit \texttt{AssertionError} or \texttt{ComparisonFailure} on pre-fix and clean pass on post-fix), non-lossy AST edit scripts (\texttt{ast\_edit}) achieved a validity rate of \textbf{58.7\%} (44/75, 95\% Wilson CI [47.4, 69.1]) compared to \textbf{57.3\%} (43/75, 95\% CI [46.1, 67.9]) for raw unified diffs (\texttt{raw\_diff}; exact McNemar $p = 1.0000$).
+Discordant pairs were nearly symmetric: 33 bugs succeeded under both representations, 11 succeeded only under \texttt{ast\_edit}, 10 succeeded only under \texttt{raw\_diff}, and 21 failed under both, giving a combined complementarity union of \textbf{54/75 (72.0\%)}.
+Under the broader differential / LIBRO fail/pass criterion (including unexpected runtime crashes, secondary metric), \texttt{ast\_edit} reached \textbf{68.0\%} (51/75, 95\% CI [56.8, 77.5]) versus \textbf{64.0\%} (48/75, 95\% CI [52.7, 73.9]) for \texttt{raw\_diff} (exact McNemar $p = 0.6636$; 39 both, 12 AST-only, 9 raw-only, 15 neither; union = \textbf{60/75 = 80.0\%}).
 
-\textbf{Valid-test quality and manual audit.}
-To confirm that automatically labelled valid tests are genuine non-degenerate checks, we audited all 43 LIBRO-valid tests (33 strict-assertion \texttt{VALID\_ASSERTION} and 10 exception-only \texttt{VALID\_EXCEPTION}) via \texttt{scripts/audit\_valid\_tests.py} (\texttt{data/results/valid\_tests\_audit.json}).
-All 43/43 tests (100.0\%) invoke the target buggy class without reflection workarounds; moreover, heuristic degenerate-helper flagging combined with manual code review confirmed that the single genuine copied-method case (\texttt{Lang-10} under \texttt{ast\_edit}) had already been rejected by the differential oracle as \texttt{FAIL\_FAIL}, while \texttt{Lang-6}'s inner \texttt{HexTranslator} subclass cleanly overrides the abstract hook needed to exercise \texttt{CharSequenceTranslator.translate}.
+\textbf{Project-stratified breakdown and pilot-to-rerun shift.}
+Across projects, Commons-Lang ($N=38$) favored \texttt{ast\_edit} on both strict assertion validity (\textbf{57.9\%} [22/38] vs.\ 52.6\% [20/38], McNemar $p = 0.7539$) and LIBRO validity (\textbf{71.1\%} [27/38] vs.\ 63.2\% [24/38], $p = 0.5078$).
+Commons-Math ($N=37$) was balanced between the two conditions: \texttt{raw\_diff} edged ahead on strict validity (62.2\% [23/37] vs.\ 59.5\% [22/37], $p = 1.0000$), while both representations tied exactly on LIBRO validity (64.9\% [24/37] each, $p = 1.0000$).
+Compared with the earlier 65-bug \texttt{gpt-4o} lossy-AST pilot (\texttt{configs/pilot\_65.yaml}: 32.3\% [21/65] vs.\ 18.5\% [12/65] strict, $p = 0.0225$; 41.5\% [27/65] vs.\ 24.6\% [16/65] LIBRO, $p = 0.0127$), restoring operand literals, filtering class-header noise, and inlining pre-fix enclosing methods lifted \texttt{ast\_edit} strict validity by +40.2 percentage points (18.5\% $\to$ 58.7\%) and closed the pilot RQ1 gap completely.
+
+\textbf{Valid-test quality check.}
+Auditing all 99 LIBRO-valid tests in \texttt{data/\allowbreak results\_rerun/\allowbreak trials/} (48 \texttt{raw\_diff}, 51 \texttt{ast\_edit}; comprising 87 \texttt{VALID\_ASSERTION} and 12 \texttt{VALID\_EXCEPTION} outcomes) confirms that 99/99 (100.0\%) directly reference and exercise the target buggy class; 9 valid tests (including \texttt{Lang-10} under \texttt{ast\_edit}) use standard Java reflection (\texttt{getDeclaredMethod}/\texttt{setAccessible}) solely to invoke package-private or private target methods directly.
 
 \textbf{Failure mode breakdown.}
-Across all 130 trials:
+Across all 150 rerun trials (75 per condition):
 \begin{enumerate}[leftmargin=*]
-  \item \textbf{Overconstrained assertions (\texttt{FAIL\_FAIL}):} The dominant failure mode for normalized AST edit scripts was synthesizing tests asserting overconstrained postconditions that failed on both the buggy and fixed versions (accounting for \textbf{67.3\%} of AST failures, 33/49; and 50.0\% of raw diff failures, 19/38). As detailed in \Cref{sec:threats}, our normalizer stripped subtree bodies down to bare node types and was burdened by class modifier noise, depriving the LLM of variable identifiers, method arguments, and concrete literals, forcing the model to guess postconditions.
-  \item \textbf{Pre-fix non-triggering (\texttt{PREFIX\_PASS}):} Synthesizing a syntactically valid test that passed on the pre-fix code accounted for \textbf{26.5\%} of AST failures (13/49) compared to \textbf{47.4\%} of raw diff failures (18/38). While raw diff agents frequently executed the enclosing method but missed the exact bug-triggering path condition, AST agents struggled more severely with overconstrained postcondition hallucinations.
-  \item \textbf{Compilation failures (\texttt{COMPILE\_ERROR}):} Both representations maintained very low final uncompilable rates (4.6\%, 3/65 for AST; 1.5\%, 1/65 for raw diff), confirming that the 5-retry agentic feedback loop effectively resolves syntax and type errors across both projects.
+  \item \textbf{Overconstrained assertions (\texttt{FAIL\_FAIL}):} Failing on both pre-fix and post-fix versions remained the most common failure mode in both arms, but \texttt{ast\_edit} reduced \texttt{FAIL\_FAIL} counts from \textbf{19} (70.4\% of 27 failures) under \texttt{raw\_diff} down to \textbf{14} (58.3\% of 24 failures). Restoring subtree literals eliminated the bulk of the missing-literal hallucinations observed in the earlier lossy pilot (where \texttt{FAIL\_FAIL} accounted for 67.3\% [33/49] of AST failures).
+  \item \textbf{Pre-fix non-triggering (\texttt{PREFIX\_PASS}):} Synthesizing a syntactically valid test that passed on the buggy pre-fix code accounted for \textbf{8} failures under \texttt{raw\_diff} (29.6\% of 27 failures) versus \textbf{9} under \texttt{ast\_edit} (37.5\% of 24 failures).
+  \item \textbf{Compilation failures (\texttt{COMPILE\_ERROR}):} Uncompilable tests were nearly eliminated by the 5-retry feedback loop: \textbf{0} (0.0\%) under \texttt{raw\_diff} and \textbf{1} (1.3\%, \texttt{Math-8}) under \texttt{ast\_edit}, where \texttt{ast\_edit} compiled on pre-fix against return type \texttt{T[]} but failed post-fix compilation after the fix changed the method signature to return \texttt{Object[]}.
 \end{enumerate}
 
 \subsection{RQ2: Fault Diagnosability Gain}\label{sec:res_rq2}
 
-Table~\ref{tab:rq2_fdg} and Figure~\ref{fig:rq2} present paired diagnostic results over the $N_{\text{paired}} = 10$ bugs where both conditions generated valid strict-assertion BRTs.
+Table~\ref{tab:rq2_fdg} and Figure~\ref{fig:rq2} present paired diagnostic results over the $N_{\text{paired}} = 33$ bugs where both conditions generated valid strict-assertion BRTs.
 
 \input{table_rq2.tex}
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=0.85\textwidth]{rq2_fdg_paired.png}
-  \caption{RQ2: Paired FDG comparison under Ochiai and DStar ($*=2$) formulas ($N_{\text{paired}}=10$, strict-assertion criterion).}
+  \caption{RQ2: Paired FDG comparison under Ochiai and DStar ($*=2$) formulas ($N_{\text{paired}}=33$, strict-assertion criterion).}
   \label{fig:rq2}
 \end{figure}
 
-Under Ochiai, mean FDG was \textbf{0.5047} for raw diffs versus \textbf{0.5039} for AST edit scripts ($\Delta\text{FDG} = -0.0008$, paired Wilcoxon $W = 3.0, p = 0.6250$, $\hat{A}_{12} = 0.500$).
-Across the 10 strict-paired bugs (\texttt{Lang-14, 21, 38, 49, 52}; \texttt{Math-5, 17, 35, 43, 46}), exactly 6 produced $\Delta\text{FDG} = 0$ (\texttt{Lang-21, 38, 49, 52}; \texttt{Math-35, 46})---leaving only 4 discordant pairs: 1 favoring AST (\texttt{Math-43}: $+0.0009$) and 3 favoring raw diff (\texttt{Lang-14}: $-0.0001$, \texttt{Math-17}: $-0.0005$, \texttt{Math-5}: $-0.0085$; exact two-sided sign test $p = 0.6250$).
-All discordant $|\Delta\text{FDG}|$ values lie in $[0.0001, 0.0085]$, confirming narrow practical parity across valid pairs.
-Robustness evaluation under DStar ($*=2$) exhibits the same parity: mean FDG of 0.4988 for raw diffs versus 0.4982 for AST ($\Delta = -0.0006, \text{Wilcoxon } p = 0.6250, \hat{A}_{12} = 0.490$).
-Including the 3 exception-only LIBRO pairs ($N_{\text{LIBRO}} = 13$) yields identical conclusions (mean Ochiai FDG 0.5067 vs.\ 0.5061, Wilcoxon $p = 0.6250$, 1 AST win / 9 ties / 3 raw wins).
+Under Ochiai, mean FDG was \textbf{0.5150} for \texttt{raw\_diff} versus \textbf{0.5131} for \texttt{ast\_edit} ($\Delta\text{FDG} = -0.0019$, paired Wilcoxon $W = 10.0, p = 0.4990$, $\hat{A}_{12} = 0.497$, rank-biserial $r_{\text{rb}} = -0.286$, BCa 95\% CI $[-0.0072, +0.0000]$).
+Across the 33 strict-paired bugs, exactly \textbf{26} produced $\Delta\text{FDG} = 0$, leaving 7 discordant pairs: \textbf{3} favoring \texttt{ast\_edit} (\texttt{Lang-3}: $+0.0006$, \texttt{Lang-38}: $+0.0056$, \texttt{Lang-49}: $+0.0008$) and \textbf{4} favoring \texttt{raw\_diff} (\texttt{Lang-17}: $-0.0425$, \texttt{Lang-18}: $-0.0003$, \texttt{Lang-28}: $-0.0250$, \texttt{Math-75}: $-0.0030$; exact two-sided sign test $p = 1.0000$).
+Component decomposition confirms tight parity on both ambiguity-group splitting (Split: 0.8916 vs.\ 0.8911, 30/33 exact ties, Wilcoxon $p = 0.1088$) and suspicious-element coverage (Cover: 0.1385 vs.\ 0.1351, Wilcoxon $p = 1.0000$).
+Robustness evaluation under DStar ($*=2$) exhibits the same parity: mean FDG of 0.5023 for \texttt{raw\_diff} versus 0.5003 for \texttt{ast\_edit} ($\Delta = -0.0020$, Wilcoxon $p = 0.3980$, $\hat{A}_{12} = 0.494$).
+Including the 6 additional exception-only LIBRO pairs ($N_{\text{LIBRO}} = 39$) yields identical conclusions: mean Ochiai FDG of 0.5155 (\texttt{raw\_diff}) vs.\ 0.5149 (\texttt{ast\_edit}), Wilcoxon $p = 0.8886$, $\hat{A}_{12} = 0.500$, with 4 AST wins / 31 exact ties / 4 raw-diff wins (sign $p = 1.0000$; DStar $0.5030$ vs.\ $0.5017$, $p = 0.6744$).
 
 \textbf{Realized localization accuracy.}
-Augmenting the baseline test suite with strict-assertion valid BRTs produced an average precision gain of $\Delta\text{AP} = +0.0627$ for AST-guided tests compared to $+0.0127$ for raw diffs ($p = 1.0000, \hat{A}_{12} = 0.550$).
-Evaluating top-$n$ rank improvements across $n \in \{1, 3, 5, 10\}$ reveals consistent dynamics: at $\text{acc@}1$, raw diffs raised top-1 accuracy from 5 to 6 ($+1$) while AST raised it to 7 ($+2$, driven by \texttt{Math-5}); at $\text{acc@}3$ ($9 \to 8$, $-1$ each) and $\text{acc@}5$ ($10 \to 9$, $-1$ each), one case (\texttt{Math-17}) dropped from rank 4 to rank 7 due to covering a confounding high-suspiciousness method; and at $\text{acc@}10$, all 10 faults remain captured under both conditions ($10/10$).
+Although the two representations tie on FDG, admitting either generated strict-assertion BRT substantially improves practical fault localization over the passing+failing baseline ($N_{\text{paired}} = 33$):
+top-1 accuracy ($\text{acc@}1$) jumps from \textbf{14} baseline bugs to \textbf{21} ($+7$) under \texttt{raw\_diff} and \textbf{20} ($+6$) under \texttt{ast\_edit};
+top-3 accuracy ($\text{acc@}3$) rises from \textbf{26} to \textbf{27} ($+1$) and \textbf{28} ($+2$), respectively;
+$\text{acc@}5$ shifts from 30 to 29 ($-1$ each); and $\text{acc@}10$ stays at 32/33.
+Mean Average Precision (mAP) climbs from \textbf{0.5599} at baseline to \textbf{0.5950} ($\Delta\text{AP} = +0.0350$) for \texttt{raw\_diff} and \textbf{0.5977} ($\Delta\text{AP} = +0.0377$) for \texttt{ast\_edit} (Wilcoxon $p = 0.5930$, $\hat{A}_{12} = 0.491$).
+The secondary LIBRO paired subset ($N_{\text{LIBRO}} = 39$) shows the same uplift: $\text{acc@}1$ rises from 20 to 27 ($+7$, \texttt{raw\_diff}) and 26 ($+6$, \texttt{ast\_edit}), $\text{acc@}3$ from 32 to 33 ($+1$) and 34 ($+2$), $\text{acc@}5$ from 36 to 35 ($-1$ each), $\text{acc@}10$ at 38/39, and $\Delta\text{AP} = +0.0297$ vs.\ $+0.0319$ ($p = 0.5930$).
 
 \subsubsection{Intention-to-Treat: Global Expected Diagnosability Gain}\label{sec:expected_fdg}
 
@@ -427,88 +432,85 @@ We therefore formulate the \emph{Expected Diagnosability Gain} ($E[\text{FDG}]$)
 \begin{equation}
   E[\text{FDG}]_i = \text{FDG}_i \cdot \mathbf{1}_{\{\text{valid}_i\}}
 \end{equation}
-Evaluated across all $N=65$ Defects4J bugs, the raw diff representation delivers an average expected diagnosability gain of \textbf{0.1654} compared to \textbf{0.0933} for AST edit scripts ($\Delta = -0.0722$).
-A paired Wilcoxon signed-rank test confirms that this 77.3\% global diagnosability advantage is statistically significant ($W = 25.0, p = 0.0148$, $\hat{A}_{12} = 0.428$, 14 raw-diff wins, 48 exact ties, 3 AST wins).
-This demonstrates that while both representations produce tests of equal diagnosability when valid, raw diff's substantially higher generation success rate translates into decisively superior overall regression guarding power.
+Evaluated across all $N=75$ Defects4J bugs, global $E[\text{FDG}]$ confirms statistical parity between representations: under the primary strict-assertion criterion, \texttt{raw\_diff} averages \textbf{0.2955} compared to \textbf{0.2942} for \texttt{ast\_edit} ($\Delta = -0.0013$, Wilcoxon $W = 185.0, p = 0.6819$, $\hat{A}_{12} = 0.486$; 14 AST wins, 47 exact ties, 14 raw-diff wins).
+Under the secondary differential / LIBRO criterion ($N=75$), \texttt{ast\_edit} edges higher at \textbf{0.3429} versus \textbf{0.3295} for \texttt{raw\_diff} ($\Delta = +0.0134$, Wilcoxon $W = 206.0, p = 0.8036$, $\hat{A}_{12} = 0.503$; 16 AST wins, 46 exact ties, 13 raw-diff wins).
+Whereas the earlier lossy-AST pilot suffered a 77.3\% global $E[\text{FDG}]$ deficit ($0.1654$ vs.\ $0.0933$, $p = 0.0148$), non-lossy AST normalization combined with enclosing-method inlining completely eliminates that global diagnosability penalty.
 
-\subsection{RQ3: Token Efficiency and Iteration Dynamics}\label{sec:res_rq3}
+\subsection{RQ3: Token Efficiency, Tool Use, and Iteration Dynamics}\label{sec:res_rq3}
 
-Across all 130 trials, normalized AST edit scripts consumed an average of \textbf{22,505 tokens} per bug compared to \textbf{26,027 tokens} for raw diffs, representing a \textbf{13.5\% reduction} in total prompt and completion token overhead.
-Both conditions converged at virtually identical iteration counts within the 5-retry limit (2.94 average attempts per bug for raw diff vs.\ 2.97 for AST edit scripts).
+Across all 150 trials in the 75-bug \texttt{gpt-5.2} rerun (\texttt{data/results\_rerun/trials/}), \texttt{ast\_edit} incurred a \textbf{+21.7\% mean token overhead} relative to \texttt{raw\_diff}: \textbf{21,976 mean tokens/trial} (1,648,184 total tokens, $\approx$1.65M) compared to \textbf{18,057 mean tokens/trial} (1,354,271 total tokens, $\approx$1.35M).
+Treatment also required slightly more test-execution attempts (\textbf{2.21} vs.\ \textbf{2.09} mean \texttt{run\_test} calls within the 5-retry budget) while maintaining nearly identical wall-clock latency (\textbf{42.42\,s} vs.\ \textbf{40.89\,s} per trial).
+
+MCP tool-call telemetry directly explains this +21.7\% token overhead: even with pre-fix enclosing method bodies inlined into the opening prompt, \texttt{ast\_edit} triggered \texttt{get\_context} more frequently---\textbf{1.61 calls/trial across 59/75 trials} (78.7\%) versus \textbf{1.32 calls/trial across 50/75 trials} (66.7\%) for \texttt{raw\_diff}.
+Because normalized AST edit scripts represent modifications as disconnected tree actions without surrounding signatures, imports, sibling overloads, or multi-line diff context hunks, the agent issued additional file-context queries and extra retry turns to reconstruct textual context already visible in a unified \texttt{git diff}.
+(By contrast, the earlier lossy-AST pilot observed 13.5\% fewer AST tokens---22,505 vs.\ 26,027---only because stripped subtree summaries omitted literal expressions and failed before reaching deeper context exploration.)
 
 \subsection{Qualitative Case Studies}\label{sec:cases}
 
-\textbf{Case 1: Lexical boundary repair (\texttt{Lang-6}).}
-In \texttt{Lang-6}, the developer fix corrected a character loop index in \texttt{CharSequenceTranslator.translate} to properly handle UTF-16 surrogate pairs.
-Both raw diff and AST edit script cleanly alerted the agent to the modified index argument.
-Both representations produced tests triggering a \texttt{StringIndexOutOfBoundsException} on pre-fix and passing on post-fix (\texttt{VALID\_EXCEPTION}, counted under the secondary LIBRO criterion), yielding identical FDG ($0.5283$) and advancing the faulty method's SBFL rank from 3 to 1 (+2 rank improvement, $\Delta\text{AP} = +0.2500$).
-Manual inspection verified that the test's inner \texttt{HexTranslator} subclass cleanly overrides the abstract translation hook required to exercise \texttt{CharSequenceTranslator.translate} without duplicating target logic.
+Inspection of persisted trial transcripts and differential oracle logs (\texttt{data/\allowbreak results\_rerun/\allowbreak case\_studies.md}) illuminates how non-lossy AST edit scripts and raw unified diffs diverge on individual Defects4J bugs.
 
-\textbf{Case 2: Semantic tree modification (\texttt{Lang-17}).}\\
-In \texttt{Lang-17}, the defect involved index calculations during surrogate pair translation in \texttt{CharSequenceTranslator}.
-The raw diff condition produced an overconstrained assertion on the surrogate pair output string that failed on both checkouts (\texttt{FAIL\_FAIL}: \texttt{expected:<A?[?]> but was:<A?[]>}).
-In contrast, the AST edit script isolated the structural refactoring around the translation loop (\texttt{MOVE} of \texttt{MethodInvocation}, \texttt{INSERT} of \texttt{ContinueStatement}, and deleting the \texttt{codePointCount} invocation and \texttt{InfixExpression} guard), allowing the agent to synthesize a valid test achieving $\text{FDG} = 0.5234$ and advancing the fault rank from 2 to 1 (+1 rank improvement, $\Delta\text{AP} = +0.1667$).
-
-\textbf{Case 3: Literal parameter synthesis (\texttt{Lang-16}).}\\
-In \texttt{Lang-16} (\texttt{NumberUtils.createNumber}), the patch added hexadecimal prefix checks:
-\begin{lstlisting}[language=diff, caption={Lang-16 raw diff vs. actual normalized GumTree AST edit script.}]
+\textbf{Case 1 (AST-Only Win): Isolating deleted control flow in \texttt{Lang-10}.}\\
+In \texttt{Lang-10} (\texttt{FastDateParser.\allowbreak escapeRegex}), the fix deleted a whitespace-collapsing branch inside \texttt{escapeRegex} that erroneously merged whitespace runs into \texttt{\textbackslash s*+}, as shown in Listing~\ref{lst:lang10}.
+\begin{lstlisting}[language=diff, float=htbp, label=lst:lang10, caption={Lang-10 raw diff vs. non-lossy GumTree AST edit script (\texttt{data/results\_rerun/case\_studies.md}).}]
 --- Raw git diff (Control) ---
-- if (str.startsWith("0x") || str.startsWith("-0x")) {
-+ if (str.startsWith("0x") || str.startsWith("-0x") || str.startsWith("0X") || str.startsWith("-0X")) {
-      return createInteger(str); }
+     private static StringBuilder escapeRegex(StringBuilder regex, String value, boolean unquote) {
+-        boolean wasWhite= false;
+         for(int i= 0; i<value.length(); ++i) {
+             char c= value.charAt(i);
+-            if(Character.isWhitespace(c)) {
+-                if(!wasWhite) {
+-                    wasWhite= true;
+-                    regex.append("\\s*+");
+-                }
+-                continue;
+-            }
+-            wasWhite= false;
+             switch(c) {
 
---- Normalized GumTree AST edit script (Treatment) ---
-1. INSERT Modifier(public) into TypeDeclaration
-2. INSERT TYPE_DECLARATION_KIND(class) into TypeDeclaration
-3. INSERT SimpleName(NumberUtils) into TypeDeclaration
-4. INSERT MethodInvocation into InfixExpression
-5. INSERT MethodInvocation into InfixExpression
-6. DELETE Modifier(public)
-7. DELETE TYPE_DECLARATION_KIND(class)
-8. DELETE SimpleName(NumberUtils)
+--- Non-lossy GumTree AST edit script (Treatment) ---
+File: src/main/java/org/apache/commons/lang3/time/FastDateParser.java
+Enclosing Method: escapeRegex
+AST Edit Operations (3):
+  1. DELETE VariableDeclarationStatement :: `boolean wasWhite= false;`
+  2. DELETE IfStatement :: `if(Character.isWhitespace(c)) { if(!wasWhite) { wasWhite= true; regex.append("\\s*+"); } continue; }`
+  3. DELETE ExpressionStatement :: `wasWhite= false;`
 \end{lstlisting}
-The raw diff explicitly supplied the exact literal strings (\texttt{"0X"}, \texttt{"-0X"}), allowing the LLM to directly instantiate test inputs triggering the hexadecimal parsing flaw on its first attempt (\texttt{VALID\_ASSERTION}).
-In contrast, the normalized AST script abstracted these expressions into bare \texttt{INSERT MethodInvocation into InfixExpression} operations without method names (\texttt{startsWith}), parameter literals (\texttt{"0X"}), or variable targets (\texttt{str}), while introducing class-level modifier noise.
-Deprived of the target prefix, the agent first synthesized generic numeric strings (\texttt{"123.45f"} and \texttt{"1.23e10d"}) that passed cleanly on the buggy code, before proposing an unsupported hexadecimal float (\texttt{"0x1.8p1"}) that failed on both versions (\texttt{FAIL\_FAIL}).
+Both arms issued one \texttt{get\_context} call and one \texttt{run\_test} attempt.
+Seeing the surrounding parser loop in the raw diff, the Control agent wrote an end-to-end parser call (\texttt{new FastDateParser("yyyy MM", ...).parse("202401")}) asserting \texttt{assertNull(parsed)}, unaware that \texttt{FastDateParser.parse} throws \texttt{ParseException} rather than returning \texttt{null} on both versions (\texttt{FAIL\_FAIL}).
+In contrast, the Treatment AST script distilled the fix to exactly three deleted statements inside \texttt{escapeRegex}; isolating that method directly, the \texttt{ast\_edit} agent invoked \texttt{escapeRegex} via reflection on \texttt{"a  b"} and asserted \texttt{assertEquals("a  b", out.toString())} (\texttt{VALID\_ASSERTION}), achieving $\text{FDG} = 0.4797$ and advancing the faulty method's SBFL rank from 15 to 7 ($\Delta\text{AP} = +0.0762$).
 
-\textbf{Case 4: Numerical boundary overflow in Commons-Math (\texttt{Math-45}).}
-In \texttt{Math-45} (\texttt{OpenMapRealMatrix}), the defect involved integer overflow during sparse matrix dimension validation:
-\begin{lstlisting}[language=diff, caption={Math-45 raw diff vs. actual normalized GumTree AST edit script.}]
+\textbf{Case 2 (Math Raw-Only Win): Tree-rewrite verbosity on a one-line delegation in \texttt{Math-63}.}\\
+In \texttt{Math-63} (\texttt{MathUtils.equals(double, double)}), a single-line repair replaced inline \texttt{NaN}/\texttt{==} logic with a delegation to the 1-ULP overload \texttt{equals(x, y, 1)} (Listing~\ref{lst:math63}).
+\begin{lstlisting}[language=diff, float=htbp, label=lst:math63, caption={Math-63 raw diff vs. non-lossy GumTree AST edit script (\texttt{data/results\_rerun/case\_studies.md}).}]
 --- Raw git diff (Control) ---
-+ long lRow = (long) rowDimension;
-+ long lCol = (long) columnDimension;
-+ if (lRow * lCol >= (long) Integer.MAX_VALUE) {
-+     throw new NumberIsTooLargeException(rowDimension * columnDimension, ...); }
+     public static boolean equals(double x, double y) {
+-        return (Double.isNaN(x) && Double.isNaN(y)) || x == y;
++        return equals(x, y, 1);
+     }
 
---- Normalized GumTree AST edit script (Treatment) ---
-1. INSERT Modifier(public) into TypeDeclaration
-2. INSERT TYPE_DECLARATION_KIND(class) into TypeDeclaration
-3. INSERT SimpleName(OpenMapRealMatrix) into TypeDeclaration
-4. INSERT VariableDeclarationStatement into Block
-5. INSERT VariableDeclarationStatement into Block
-6. INSERT IfStatement into Block
-7. DELETE Modifier(public)
-8. DELETE TYPE_DECLARATION_KIND(class)
-9. DELETE SimpleName(OpenMapRealMatrix)
+--- Non-lossy GumTree AST edit script (Treatment) ---
+AST Edit Operations (14):
+  1. MOVE MethodInvocation into ReturnStatement :: `Double.isNaN(x)`
+  2. UPDATE SimpleName: `Double` -> `equals`
+  3. MOVE SimpleName(Double) into MethodInvocation
+  4. INSERT SimpleName(y) into METHOD_INVOCATION_ARGUMENTS
+  5. INSERT NumberLiteral(1) into METHOD_INVOCATION_ARGUMENTS
+  6--14. DELETE METHOD_INVOCATION_RECEIVER (`Double`), SimpleName(`isNaN`), ... `x == y`
 \end{lstlisting}
-The raw diff explicitly presented the arithmetic expression \texttt{lRow * lCol >=} \texttt{(long) Integer.MAX\_VALUE} and the target exception \texttt{NumberIsTooLargeException}.
-Recognizing the integer overflow guard immediately, the raw diff agent instantiated matrix dimensions exceeding $2^{31}-1$ (\texttt{new OpenMapRealMatrix(50000, 50000)}), correctly catching \texttt{NumberIsTooLargeException} on the fixed version while exposing the unhandled pre-fix overflow (\texttt{VALID\_ASSERTION}).
-In contrast, the normalized AST edit script abstracted away the threshold \texttt{Integer.MAX\_VALUE} and exception type down to bare \texttt{INSERT VariableDeclarationStatement into Block} and \texttt{INSERT IfStatement into Block}.
-Lacking this explicit constant, the AST agent erroneously hypothesized that the check guarded against zero-dimension matrices and proposed \texttt{new OpenMapRealMatrix(0, 0)}.
-This input threw no exception on either version and failed on both checkouts (\texttt{FAIL\_FAIL}), perfectly mirroring the lexical constant omission observed in \texttt{Lang-16} within a complex numerical linear algebra context.
+The Control agent immediately read the single-line delegation in the raw diff, issued two \texttt{get\_context} calls to verify \texttt{MathUtils.\allowbreak equals(double, double, int)}, and constructed a 1-attempt test checking adjacent doubles \texttt{1.0d} and \texttt{Math.nextUp(1.0d)} (\texttt{VALID\_\allowbreak ASSERTION}, $\text{FDG} = 0.4961$, improving fault rank $2 \to 1$, $\Delta\text{AP} = +0.3646$).
+Conversely, GumTree matched the pre-fix \texttt{Double.isNaN(x)} call to the post-fix \texttt{equals(x, y, 1)} node, inflating a one-line substitution into 14 fragmented \texttt{MOVE}/\texttt{UPDATE}/\texttt{INSERT}/\texttt{DELETE} actions without assembling the resulting call cleanly; skipping \texttt{get\_context} (0 calls), the \texttt{ast\_edit} agent misinterpreted the rewrite as adopting \texttt{Double.equals} semantics distinguishing \texttt{+0.0d} and \texttt{-0.0d}, failing on both checkouts (\texttt{FAIL\_FAIL}).
 
-\textbf{Case 5: Mathematical edge-case assertion formulation (\texttt{Math-5}).}\\
-In \texttt{Math-5} (\texttt{Complex.reciprocal()}), calculating the reciprocal of zero complex numbers ($0.0 + 0.0i$) incorrectly returned \texttt{Complex.NaN} instead of the mathematically correct \texttt{Complex.INF}.
-The normalized AST edit script cleanly isolated this replacement as \texttt{UPDATE SimpleName: NaN -> INF}.
-Both representations recognized the target zero condition and instantiated \texttt{new Complex(0.0, 0.0).reciprocal()} with \texttt{VALID\_ASSERTION} outcomes.
-However, they formulated distinct assertions that produced different diagnostic profiles:
-the raw diff agent asserted exact constant equality (\texttt{assertEquals(Complex.INF, result)}), touching additional constant-initialization lines and reaching higher raw line coverage ($0.0495$ vs.\ $0.0318$, $\text{FDG} = 0.5131$) while leaving the baseline SBFL rank unchanged at 2 ($\Delta\text{AP} = 0.0$).
-In contrast, the AST agent asserted state correctness (\texttt{assertFalse(result.isNaN())}), achieving marginally higher ambiguity-group splitting ($\text{Split} = 0.9775$ vs.\ $0.9767$, $\text{FDG} = 0.5046$) and advancing the faulty method's SBFL rank from 2 to 1 (+1 rank improvement, $\Delta\text{AP} = +0.5000$).
-This case demonstrates that when AST normalization retains semantic node identities (e.g., \texttt{NaN -> INF}), it can guide the agent toward sharper diagnostic state assertions.
+\textbf{Case 3 (Math Raw-Only Win via Signature Visibility): \texttt{Math-8}.}\\
+In \texttt{Math-8} (\texttt{DiscreteDistribution.sample(int)}), the patch changed the public method return type from generic \texttt{T[]} to \texttt{Object[]} (\texttt{- public T[] sample(int sampleSize)} $\to$ \texttt{+ public Object[] sample(int sampleSize)}) alongside replacing \texttt{Array.newInstance} with \texttt{new Object[sampleSize]}.
+Visible directly in the raw diff, this signature change led Control to declare \texttt{Object[] out} (\texttt{VALID\_ASSERTION}, $\text{FDG} = 0.5208$), whereas Treatment saw \texttt{UPDATE SimpleName: T -> Object} in the AST edit list without an explicit return-type header, declared \texttt{String[] out = dist.sample(3)}, compiled against pre-fix \texttt{T[]}, and triggered the sole post-fix \texttt{COMPILE\_ERROR} across all 150 rerun trials.
+
+\textbf{Case 4 (Pilot-to-Rerun Literal Recovery): \texttt{Math-45}.}\\
+In the earlier lossy-AST pilot (\texttt{configs/pilot\_65.yaml}), \texttt{Math-45} (\texttt{OpenMapRealMatrix}) stripped \texttt{Integer.MAX\_VALUE} and \texttt{NumberIsTooLargeException} down to bare \texttt{INSERT IfStatement into Block}, causing \texttt{ast\_edit} to guess \texttt{new OpenMapRealMatrix(0, 0)} (\texttt{FAIL\_FAIL}).
+In the 75-bug rerun, offset-based literal recovery preserved both the overflow threshold and exception type verbatim, enabling both \texttt{raw\_diff} and \texttt{ast\_edit} to generate valid overflow-guard BRTs (\texttt{VALID\_ASSERTION}, identical $\text{FDG} = 0.5050$).
 
 \subsection{Master Experimental Synthesis}\label{sec:summary_master}
 
-Table~\ref{tab:summary_master} synthesizes our empirical results across all research questions and evaluation metrics ($N=65$ Defects4J bugs, 130 multi-turn agentic trials).
+Table~\ref{tab:summary_master} synthesizes our finalized empirical results across all research questions and evaluation metrics ($N=75$ Defects4J bugs, 150 multi-turn agentic trials, \texttt{gpt-5.2}).
 
 \input{table_summary_metrics.tex}
 
@@ -518,81 +520,77 @@ Table~\ref{tab:summary_master} synthesizes our empirical results across all rese
 
 \subsection{Internal Validity}\label{sec:internal_validity}
 \begin{itemize}[leftmargin=*]
-  \item \textbf{Information leakage:} Post-fix source code and developer triggering tests were programmatically isolated from the agent using root path confinement and physical method stubbing, audited by \texttt{scripts/verify\_isolation.py}.
-  \item \textbf{Stochasticity, tokenizers, and model specificity:} All experiments evaluated the pinned frontier model snapshot \texttt{gpt-4o} (version \texttt{2024-08-06}) with greedy decoding (\texttt{temperature = 0.0}), guaranteeing strict determinism and comparability across all 130 trials.
-    OpenAI's Byte-Pair Encoding (BPE) tokenizers (\texttt{cl100k\_base} and \texttt{o200k\_base}) allocate dedicated single tokens for common unified diff tokens (\texttt{@@}, \texttt{+}, \texttt{-}) due to the abundance of git commits in pre-training corpora.
-    Conversely, normalized AST edit scripts present unusual hierarchical token combinations that may increase perplexity for literal constants.
-    Future work evaluating code-specialized architectures (e.g., Anthropic Claude 3.5 Sonnet, DeepSeek-Coder-V2, and Qwen 2.5 Coder) will help isolate tokenizer-specific biases from underlying reasoning capabilities.
-  \item \textbf{Context delivery mechanisms and inlining ablation:} As discussed in \Cref{sec:agent}, the executed 130 trials delivered enclosing-method identifier metadata and deterministic on-demand retrieval (\texttt{get\_context}), which agents utilized at least once in 100.0\% of trials (averaging 1.59 calls per trial: 1.66 for \texttt{raw\_diff}, 1.52 for \texttt{ast\_edit}).
-    Directly inlining the pre-fix enclosing method body into the opening prompt (as recommended during advisor consultations) is now implemented via \texttt{inline\_enclosing\_method} in \texttt{src/agent/prompts.py} and \texttt{src/agent/loop.py}, providing a ready-to-run ablation to test whether upfront method visibility reduces first-turn assertion hallucinations.
-  \item \textbf{Strict experimental control:} System prompts, tool schemas, and retry budgets were byte-for-byte identical across conditions.
-  \item \textbf{AST normalization information loss and modifier noise (major RQ1 confound):} As identified in our failure analysis and code audit, the evaluated GumTree normalization pipeline exhibited severe information loss: because GumTree v3.0.0 JSON outputs omit child subtrees in \texttt{tree}, \texttt{subtree\_summary} was empty across all 65 bugs, stripping variable identifiers, method names, and operand literals down to bare node types, while 49/65 bugs (75.4\%, including 47 starting with \texttt{INSERT Modifier(public) into TypeDeclaration}) carried spurious class-header churn. This information loss---rather than AST structure alone---directly contributed to the 67.3\% \texttt{FAIL\_FAIL} rate under \texttt{ast\_edit}. We have subsequently fixed both defects in \texttt{src/ast\_diff/gumtree\_normalizer.py} (offset-based literal recovery and balanced header-noise cancellation) for follow-up ablation.
-  \item \textbf{Infrastructure and API quota audit:} During full batch execution, 15 late-stage Commons-Math bugs (Math-48 through Math-75) encountered API 429 quota exhaustion.
-    Rather than misattributing these early network aborts to agent synthesis failure (which would artificially deflate validity rates), these cases were audited and cleanly logged in \texttt{data/exclusion\_log.json}, preserving a pristine 65-bug benchmark evaluated across 130 complete trials.
-    As established in \Cref{sec:dataset}, sensitivity analysis confirms that Commons-Lang (32.5\% vs.\ 17.5\%, strict) and Commons-Math (32.0\% vs.\ 20.0\%, strict) exhibit consistent raw-diff advantages, demonstrating that this infrastructure freeze did not reverse or manufacture the RQ1 effect.
+  \item \textbf{Information leakage:} Post-fix source code and developer triggering tests were programmatically isolated from the agent using root path confinement and physical method stubbing, audited across all 75 pre-fix checkouts by \texttt{scripts/verify\_isolation.py} (\texttt{data/results\_rerun/isolation\_audit.json}, 75/75 passed, 0 missing).
+  \item \textbf{Stochasticity, tokenizers, and model specificity:} Our primary experiment evaluated \texttt{gpt-5.2} with greedy decoding (\texttt{temperature = 0.0}, \texttt{reasoning\_effort = "none"}) across all 150 rerun trials (\texttt{configs/experiment.yaml}), while our initial pilot evaluated \texttt{gpt-4o-2024-08-06} across 130 trials (\texttt{configs/pilot\_65.yaml}).
+    Byte-Pair Encoding (BPE) tokenizers allocate compact tokens for common unified diff syntax (\texttt{@@}, \texttt{+}, \texttt{-}) abundant in pre-training corpora, whereas AST edit scripts present verbose node-type headers and hierarchical operators that also require more \texttt{get\_context} lookups.
+    Future work evaluating code-specialized architectures (e.g., Anthropic Claude 3.5 Sonnet, DeepSeek-Coder-V2, and Qwen 2.5 Coder) and multi-repeat sampling (\texttt{repeats > 1}) will isolate tokenizer and model-family biases.
+  \item \textbf{Context delivery and AST normalization resolution:} Our earlier 65-bug pilot suffered from a severe RQ1 confound: GumTree v3.0.0 JSON omitted child subtrees across all 65 pilot bugs, retained class-header noise in 49/65 (75.4\%) bugs, and relied solely on on-demand \texttt{get\_context} (1.59 calls/trial across 100\% of 130 trials), driving the 67.3\% AST \texttt{FAIL\_FAIL} rate.
+    In the primary 75-bug \texttt{gpt-5.2} rerun, both defects were eliminated via literal-preserving offset recovery, header-noise cancellation (\texttt{filter\_ast\_header\_noise: true}), and symmetric upfront enclosing-method inlining (\texttt{inline\_enclosing\_method: true}).
+    The remaining +21.7\% token difference reflects genuine representational differences---specifically, AST scripts omitting surrounding textual context and prompting extra \texttt{get\_context} calls (1.61 vs.\ 1.32 calls/trial).
+  \item \textbf{Strict experimental control:} System prompts, tool schemas, inlined enclosing-method contexts, and retry budgets were byte-for-byte identical across conditions.
+  \item \textbf{Infrastructure and execution completeness:} Whereas 15 late-stage Math bugs (\texttt{Math-48..75}) aborted under API 429 quota exhaustion during the initial pilot (\texttt{data/\allowbreak exclusion\_log.json}), exponential retry backoff eliminated runtime aborts completely in the 75-bug \texttt{gpt-5.2} rerun (\texttt{data/\allowbreak exclusion\_log\_clean.json}, 0 execution aborts across 150 trials).
 \end{itemize}
 
 \subsection{Construct Validity}
 \begin{itemize}[leftmargin=*]
-  \item \textbf{Diagnostic metrics:} We evaluated diagnostic utility using both theoretical FDG and realized ranking metrics ($\Delta\text{AP}$, $\Delta\text{acc@}n$).
-  \item \textbf{Baseline suite composition:} In accordance with \citet{an2022fdg}, 29 of 30 evaluated bug spectra incorporate up to 12 verified passing tests sampled from \texttt{tests.relevant} alongside all failing triggering tests (\texttt{tests.trigger}), yielding informative non-binary Ochiai and DStar ($*=2$) weights; only \texttt{Lang-57} lacks non-triggering relevant tests in Defects4J. Extending the sample beyond 12 passing tests per bug (e.g., 25 in \texttt{configs/experiment.yaml}) may further refine SBFL ambiguity groups.
-  \item \textbf{Zero-inflated paired FDG differences:} Because 6 of 10 strict-paired bugs produced $\Delta\text{FDG} = 0$, we report the exact 1/6/3 AST-win/tie/raw-win breakdown and paired Wilcoxon ($W=3.0, p=0.6250$) directly, noting that all 4 discordant $|\Delta\text{FDG}|$ values lie in $[0.0001, 0.0085]$, establishing narrow practical parity without parametric distributional assumptions.
+  \item \textbf{Diagnostic metrics:} We evaluated diagnostic utility using both theoretical FDG (Ochiai and DStar $*=2$) and realized ranking metrics ($\Delta\text{AP}$, $\Delta\text{acc@}n$).
+  \item \textbf{Baseline suite composition:} In accordance with \citet{an2022fdg}, we enabled full relevant-suite baseline collection (\texttt{fdg\_use\_full\_\allowbreak relevant\_suite: true}, \texttt{fdg\_suite\_\allowbreak timeout\_sec: 300}) alongside all failing triggering tests (\texttt{tests.trigger}). Across all 60 LIBRO-valid bug spectra, 32 executed the entire \texttt{tests.relevant} passing suite, 28 were bounded by the 300\,s per-bug timeout after 37--97 verified passing tests, and only \texttt{Lang-57} lacked non-triggering relevant tests in Defects4J.
+  \item \textbf{Zero-inflated paired FDG differences:} Because 26 of 33 strict-paired bugs (and 31 of 39 LIBRO-paired bugs) produced $\Delta\text{FDG} = 0$, we report exact 3/26/4 AST-win/tie/raw-win counts alongside paired Wilcoxon ($W = 10.0, p = 0.4990$), BCa 95\% CI $[-0.0072, +0.0000]$, and the observed discordant range ($\Delta\text{FDG} \in [-0.0425, +0.0056]$) directly without parametric normality assumptions.
 \end{itemize}
 
 \subsection{External Validity}
 \begin{itemize}[leftmargin=*]
-  \item \textbf{Defects4J pre-training data contamination:} Because Defects4J v2.0.1 is a public benchmark dating from 2014--2020, frontier models such as \texttt{gpt-4o} may have encountered portions of Commons-Lang and Commons-Math during pre-training~\citep{lee2023ghrb,kang2023libro}. While identical model weights and temperature $0.0$ control contamination across both arms for relative comparison, absolute validity rates may be inflated relative to unseen repositories.
-  \item \textbf{Multi-SWE-bench deferred execution:} To mitigate contamination concerns, we completed the five-stage curation and exclusion audit over 128 modern Java pull requests from Multi-SWE-bench~\citep{multiswebench2025} (\texttt{src/dataset/multi\_swe\_bench.py}, \texttt{data/swe\_bench\_exclusion\_log.json}), isolating 18 clean single-method Java PRs across 7 repositories (\texttt{data/multi\_swe\_java.json}, Table~\ref{tab:curation_multiswe}). Executing per-repository Dockerized agent trials and differential oracles across these 18 PRs remains deferred due to API quota constraints and per-repository build environments.
+  \item \textbf{Defects4J pre-training data contamination:} Because Defects4J v2.0.1 is a public benchmark dating from 2014--2020, frontier models such as \texttt{gpt-5.2} (and \texttt{gpt-4o}) may have encountered portions of Commons-Lang and Commons-Math during pre-training~\citep{lee2023ghrb,kang2023libro}. While identical model weights and temperature $0.0$ control contamination across both arms for relative comparison, absolute validity rates may be inflated relative to unseen repositories.
+  \item \textbf{Multi-SWE-bench deferred execution:} To mitigate contamination concerns, we completed the five-stage curation and exclusion audit over 128 modern Java pull requests from Multi-SWE-bench~\citep{multiswebench2025} (\texttt{src/\allowbreak dataset/\allowbreak multi\_swe\_bench.py}, \texttt{data/\allowbreak swe\_bench\_exclusion\_log.json}), isolating 18 clean single-method Java PRs across 7 repositories (\texttt{data/\allowbreak multi\_swe\_java.json}, Table~\ref{tab:curation_multiswe}). Executing per-repository Dockerized agent trials and differential oracles across these 18 PRs remains deferred due to per-repository build-environment engineering.
   \item \textbf{Benchmark generalizability and multi-file scope:} While our benchmark deliberately isolated single-method modifications in Commons-Lang and Commons-Math to ensure well-defined ground-truth coverage boundaries and deterministic execution, real-world software maintenance frequently involves multi-hunk and multi-file patches.
     Expanding our automated double-sandbox harness to multi-file patch distributions and larger multi-project benchmarks remains a valuable future extension.
-  \item \textbf{Cross-family LLM generalizability:} A natural threat to external validity is whether the observed lexical input synthesis penalty under normalized AST edit scripts generalizes to other frontier model families. Future work will deploy the replication harness across code-specialized architectures (such as Anthropic Claude 3.5 Sonnet, DeepSeek-Coder-V2, and Qwen 2.5 Coder) to establish whether tokenizer variations or alternative instruction-tuning mixtures mitigate the lexical input barrier.
-  \item \textbf{Project scope and ecosystem diversity:} Our Defects4J benchmark spans Commons-Lang and Commons-Math encompassing 65 curated single-method fixes across utility routines, algorithms, string manipulation, and linear algebra. Extending the automated harness to other Defects4J projects (such as JFreeChart, Joda-Time, and Closure Compiler) or non-Java ecosystems requires platform-dependent container engineering (e.g., headless Xvfb for graphical rendering, strict timezone pinning, and custom heap limits), which we identify as an engineering direction for future scaling.
+  \item \textbf{Cross-family LLM generalizability:} Whether the observed +21.7\% AST token/retrieval overhead and Lang-vs.-Math validity patterns generalize across model families remains to be tested across Anthropic, DeepSeek, and Qwen coding models.
+  \item \textbf{Project scope and ecosystem diversity:} Our clean Defects4J benchmark spans Commons-Lang (38 bugs) and Commons-Math (37 bugs) encompassing 75 curated single-method fixes across utility routines, algorithms, string manipulation, and linear algebra. Extending the automated harness to other Defects4J projects (such as JFreeChart, Joda-Time, and Closure Compiler) or non-Java ecosystems requires platform-dependent container engineering (e.g., headless Xvfb for graphical rendering, strict timezone pinning, and custom heap limits), which we identify as an engineering direction for future scaling.
 \end{itemize}
 
 %% ============================================================
 \section{Discussion}\label{sec:discussion}
 %% ============================================================
 
-\textbf{Why raw diffs outperformed over-normalized AST edit scripts (RQ1).}
-Our empirical comparison demonstrates that information preservation dominates syntactic abstraction in agentic BRT generation.
-As shown in \texttt{Lang-16} and \texttt{Math-45}, raw unified diffs retain exact lexical literals (string constants, exception classes, and numeric bounds), which the agent copies directly into trigger inputs.
-In contrast, our evaluated GumTree normalizer suffered from two specific pipeline defects: (1) GumTree v3.0.0 JSON omitted nested child subtrees, leaving \texttt{subtree\_summary} empty on all 65 bugs and stripping expressions like \texttt{str.startsWith("0X")} or \texttt{Integer.MAX\_VALUE} down to bare node types (\texttt{INSERT MethodInvocation into InfixExpression}, \texttt{INSERT IfStatement into Block}); and (2) spurious class-header churn (\texttt{Modifier(public)}, \texttt{TYPE\_DECLARATION\_KIND(class)}) polluted 49/65 edit scripts.
-Compounded by BPE tokenizer and pre-training familiarity with unified diffs, this information loss forced the model to hallucinate overconstrained assertions (\texttt{FAIL\_FAIL}, accounting for 67.3\% of AST failures).
-Notably, when the AST script retained exact lexical identifiers---as in \texttt{Math-5} (\texttt{UPDATE SimpleName: NaN -> INF})---the AST agent succeeded on Turn~1 with sharper diagnostic ranking precision.
-Thus, our pilot RQ1 gap establishes the cost of \emph{lossy AST normalization} rather than proving that structural AST representations are inherently inferior to raw diffs; evaluating our patched literal-preserving normalizer (\texttt{src/ast\_diff/gumtree\_normalizer.py}) alongside inlined enclosing-method context is the immediate next ablation.
+\textbf{From lossy pilot deficit to representational parity (RQ1).}
+Comparing our initial 65-bug \texttt{gpt-4o} pilot against our finalized 75-bug \texttt{gpt-5.2} rerun isolates the decisive role of information preservation.
+In the pilot, stripping nested AST subtrees and injecting class-header churn caused overconstrained assertion hallucinations (\texttt{FAIL\_FAIL}, 67.3\% of AST failures) and depressed strict validity to 18.5\% vs.\ 32.3\% ($p = 0.0225$).
+Once operand literals were recovered from GumTree offsets, header churn was cancelled, and pre-fix enclosing method bodies were inlined symmetrically, AST edit scripts reached \textbf{58.7\%} strict assertion validity (44/75) and \textbf{68.0\%} LIBRO validity (51/75), slightly outperforming raw diffs (57.3\% and 64.0\%, $p = 1.0000$ and $p = 0.6636$) while lowering \texttt{FAIL\_FAIL} errors from 19 (70.4\% of failures) to 14 (58.3\%).
+As \texttt{Lang-10} demonstrates, clean AST deletions can spotlight the exact removed logic without distracting surrounding code.
+Yet \texttt{Math-63} and \texttt{Math-8} reveal two persistent weaknesses of pure AST edit scripts: GumTree node pairings can expand one-line expression rewrites into verbose multi-step action lists (\texttt{Math-63}), and omitting method signature lines hides return-type changes (\texttt{Math-8}).
+Moreover, the two representations remain complementary: combining both arms raises strict validity from 58.7\% to a 72.0\% union (54/75) and LIBRO validity from 68.0\% to 80.0\% (60/75).
 
-\textbf{Diagnostic parity (RQ2) and prompt efficiency (RQ3).}
-Conditioned on generating a valid strict-assertion BRT ($N_{\text{paired}} = 10$), AST edit scripts achieve equivalent diagnosability (mean Ochiai FDG 0.5039 vs.\ 0.5047; Wilcoxon $p = 0.6250$, 1 AST win / 6 ties / 3 raw wins) while reducing prompt token consumption by 13.5\% (mean 22,505 vs.\ 26,027 tokens).
-Realized ranking gains under AST ($\Delta\text{AP} = +0.0627$ vs.\ $+0.0127$) also slightly favor AST, driven by \texttt{Math-5} where the structural identity label (\texttt{NaN -> INF}) guided a higher-ranking state assertion ($\Delta\text{AP} = +0.5000$ vs.\ $0.0$).
-This demonstrates that tree operations effectively communicate structural method boundaries and semantic intent once the model obtains the concrete literals needed for input synthesis.
+\textbf{Diagnostic parity (RQ2) and context-retrieval overhead (RQ3).}
+Conditioned on generating valid strict-assertion BRTs ($N_{\text{paired}} = 33$), both representations deliver equivalent fault diagnosability (mean Ochiai FDG 0.5150 vs.\ 0.5131, $p = 0.4990$, 26/33 exact ties; global strict $E[\text{FDG}]$ 0.2955 vs.\ 0.2942, $p = 0.6819$) and strong localization gains over the passing+failing baseline ($\text{acc@}1$: $14 \to 21$ / $20$; $\text{acc@}3$: $26 \to 27$ / $28$; mAP: $0.5599 \to 0.5950$ / $0.5977$).
+However, representational parity on effectiveness comes with a clear efficiency penalty: \texttt{ast\_edit} incurred \textbf{+21.7\% mean token overhead} (21,976 vs.\ 18,057 tokens/trial; 2.21 vs.\ 2.09 attempts) because the agent invoked \texttt{get\_context} more often (1.61 calls/trial across 59/75 trials vs.\ 1.32 across 50/75 trials) to reconstruct surrounding class signatures, overloaded helpers, and textual context that unified diffs preserve natively.
 
 %% ============================================================
 \section{Future Work}\label{sec:future_work}
 %% ============================================================
 
 \begin{enumerate}[leftmargin=*]
-  \item \textbf{Patched AST + Enclosing-Method Inlining Rerun:} All software fixes required for a controlled rerun are now implemented and verified in \texttt{configs/experiment.yaml}: (i) literal-preserving GumTree normalization with balanced header-noise filtering (verified 80/80 clean in \texttt{data/normalizer\_audit\_80.json}), (ii) bounded enclosing-method body inlining in both arms (\texttt{inline\_enclosing\_method: true}), and (iii) $3\times$ repeats across all 80 curated bugs with exponential retry backoff against API rate limits.
+  \item \textbf{Multi-Repeat Variance and Cross-Family Model Generalization:} Extending the 75-bug \texttt{configs/experiment.yaml} harness with multi-seed repeats (\texttt{repeats > 1}) and cross-family evaluation across Anthropic Claude 3.5 Sonnet, DeepSeek-Coder-V2, and Qwen 2.5 Coder will quantify stochastic variance and separate tokenizer priors from structural reasoning.
   \item \textbf{Multi-SWE-bench Containerized Evaluation:} Executing our 18 curated post-cutoff Java PRs (\texttt{data/multi\_swe\_java.json}, 7 repositories) across per-repository Docker sandboxes will quantify contamination-free generalization beyond Defects4J.
-  \item \textbf{Experimental Evaluation of the Hybrid Representation (HyRep-BRT):} Our empirical findings suggest that \emph{syntax trees provide structural boundaries, while unified diffs provide lexical grounding}. Rather than forcing a binary trade-off between textual diffs and AST edit scripts, we prototyped a \emph{Hybrid Change Representation} (\textbf{HyRep-BRT}) in \texttt{src/ast\_diff/hyrep.py} that cancels balanced \texttt{TypeDeclaration} header noise, preserves verbatim unified diff hunks, and annotates added lines with syntactic node tags:
-\begin{lstlisting}[language=diff, caption={HyRep-BRT hybrid representation prototype (un-evaluated conceptual format).}]
+  \item \textbf{Experimental Evaluation of the Hybrid Representation (HyRep-BRT):} Our 75-bug findings show that \emph{syntax trees clarify structural edit operations (\texttt{Lang-10}), while unified diffs preserve surrounding signatures and concise expressions (\texttt{Math-63}, \texttt{Math-8}) without forcing extra \texttt{get\_context} lookups}. Rather than forcing a binary trade-off between textual diffs and AST edit scripts, we prototyped a \emph{Hybrid Change Representation} (\textbf{HyRep-BRT}) in \texttt{src/ast\_diff/hyrep.py} that cancels balanced \texttt{TypeDeclaration} header noise, preserves verbatim unified diff hunks, and annotates added lines with syntactic node tags (Listing~\ref{lst:hyrep}).
+\begin{lstlisting}[language=diff, float=htbp, label=lst:hyrep, caption={HyRep-BRT hybrid representation prototype (un-evaluated conceptual format).}]
 @@ -204,3 +204,3 @@ [AST: UPDATE InfixExpression: `raw` -> `guarded`]
 - if (ptr >= inputEnd) {
 + if (ptr >= inputEnd || ptr < 0) {  // [AST-Node: IfStatement -> InfixExpression (OR)]
       return false;
 \end{lstlisting}
-Unit-tested in \texttt{tests/test\_hyrep.py} and selectable via \texttt{--conditions hyrep}, HyRep-BRT has not yet been evaluated in live LLM trials and remains a hypothesis for future controlled ablation alongside literal-preserving AST scripts and raw diffs.
+Unit-tested in \texttt{tests/\allowbreak test\_hyrep.py} and selectable via \texttt{-{}-conditions hyrep}, HyRep-BRT has not yet been evaluated in live LLM trials and remains a hypothesis for future controlled ablation alongside non-lossy AST scripts and raw diffs.
 \end{enumerate}
 
 %% ============================================================
 \section{Conclusion}\label{sec:conclusion}
 %% ============================================================
 
-This thesis presented an empirically controlled pilot study comparing raw unified \texttt{git diff}s (Control) and normalized GumTree AST edit scripts (Treatment) for LLM-based post-fix bug-reproducing test generation across 65 Defects4J bugs spanning Commons-Lang and Commons-Math.
-Under the primary strict assertion-only criterion, raw diffs achieved significantly higher BRT validity than the initial over-normalized AST representation (32.3\% vs.\ 18.5\%, exact McNemar $p = 0.0225$; LIBRO secondary: 41.5\% vs.\ 24.6\%, $p = 0.0127$), driven primarily by subtree literal omission and class-header churn in the evaluated normalizer.
-Conditioned on valid strict-assertion reproduction ($N_{\text{paired}} = 10$), both representations delivered comparable fault diagnosability against passing+failing baseline suites (mean Ochiai FDG 0.5047 vs.\ 0.5039, 1 AST win / 6 exact ties / 3 raw wins, Wilcoxon $p = 0.6250$), while AST edit scripts reduced token consumption by 13.5\%.
-Globally across all 65 bugs, raw diff's higher validity rate translated into a 77.3\% advantage in Expected Diagnosability Gain ($0.1654$ vs.\ $0.0933$, $W=25.0$, $p = 0.0148$, $\hat{A}_{12} = 0.428$).
-Guided by these diagnostic audits, we resolved the GumTree normalizer defects (verified cleanly across all 80 curated bugs), added enclosing-method body inlining, integrated passing+failing baseline SBFL evaluation, audited all 43 valid tests manually, and completed Multi-SWE-bench Java curation (18 PRs across 7 repositories) in preparation for multi-repeat full-scale replication.
-The complete replication package is openly available at \url{https://github.com/sachit123h/ast-regression-test-gen}.
+This thesis presented an empirically controlled study comparing raw unified \texttt{git diff}s (Control) and normalized GumTree AST edit scripts (Treatment) for LLM-based post-fix bug-reproducing test generation.
+Motivated by an initial 65-bug \texttt{gpt-4o} pilot (\texttt{configs/\allowbreak pilot\_65.yaml}, 130 trials) where lossy AST subtree stripping and class-header churn severely depressed AST validity (18.5\% vs.\ 32.3\% strict, $p = 0.0225$), we repaired the GumTree normalizer to recover operand literals, added enclosing-method body inlining, and executed our primary clean study across \textbf{75 single-method Defects4J bugs} (38 Commons-Lang, 37 Commons-Math; 150 \texttt{gpt-5.2} trials, 0 execution aborts; \texttt{configs/\allowbreak experiment.yaml}).
+Under RQ1, non-lossy AST edit scripts closed the pilot deficit and achieved statistical parity with a slight numerical edge: \textbf{58.7\%} (44/75) vs.\ \textbf{57.3\%} (43/75) under primary strict assertion validity (McNemar $p = 1.0000$, union 72.0\%), and \textbf{68.0\%} (51/75) vs.\ \textbf{64.0\%} (48/75) under secondary LIBRO validity ($p = 0.6636$, union 80.0\%), while reducing wrong-oracle \texttt{FAIL\_FAIL} failures from 19 (70.4\% of failures) to 14 (58.3\%).
+Under RQ2, conditioned on strict-assertion validity ($N_{\text{paired}} = 33$), both representations delivered equivalent fault diagnosability against passing+failing baseline suites (mean Ochiai FDG 0.5150 vs.\ 0.5131, 3 AST wins / 26 ties / 4 raw wins, Wilcoxon $p = 0.4990$) and global expected diagnosability parity ($E[\text{FDG}]$ strict 0.2955 vs.\ 0.2942, $p = 0.6819$; differential 0.3295 vs.\ 0.3429, $p = 0.8036$), while boosting practical localization ($\text{acc@}1$: $14 \to 21$ / $20$; $\text{acc@}3$: $26 \to 27$ / $28$; mAP: $0.5599 \to 0.5950$ / $0.5977$).
+Under RQ3, however, \texttt{ast\_edit} incurred a \textbf{+21.7\% mean token overhead} (21,976 vs.\ 18,057 tokens/trial; 2.21 vs.\ 2.09 attempts; 42.42\,s vs.\ 40.89\,s), driven by more frequent \texttt{get\_context} calls (1.61 calls/trial across 59/75 trials vs.\ 1.32 across 50/75 trials) needed to recover surrounding textual context omitted by AST edit scripts.
+Together with our 18-PR Multi-SWE-bench curation pipeline and prototyped HyRep-BRT representation, the complete replication package is openly available at \url{https://github.com/sachit123h/ast-regression-test-gen}.
 
 %% ============================================================
 \section*{Acknowledgements}

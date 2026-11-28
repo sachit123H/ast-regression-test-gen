@@ -15,22 +15,46 @@ q_refs = re.findall(r"\?\?", full_text)
 print("Undefined citations [?]:", len(q_cites))
 print("Undefined references ??:", len(q_refs))
 
-# Verify essential updated sections & terms, and ensure deprecated TOST claim is absent
-for term in [
+# Verify essential 75-bug rerun sections/terms, pilot comparison terms, and absence of stale bugs
+required_terms = [
+    "75",
+    "gpt-5.2",
+    "58.7%",
+    "57.3%",
+    "68.0%",
+    "64.0%",
+    "+21.7%",
+    "0.5150",
+    "0.5131",
+    "0.2955",
+    "0.2942",
+    "Strict Assertion",
+    "Lang-10",
+    "Math-63",
+    "Math-8",
+    "Math-45",
     "65",
     "32.3%",
     "18.5%",
-    "41.5%",
-    "24.6%",
-    "Strict Assertion",
     "pilot",
-    "Math-45",
-    "Math-5",
-    "Lang-17",
     "HyRep-BRT",
     "Multi-SWE-bench",
     "Table 1",
-]:
-    print(f'Found "{term}":', term in full_text)
+]
+missing_terms = []
+for term in required_terms:
+    found = term in full_text
+    print(f'Found "{term}":', found)
+    if not found:
+        missing_terms.append(term)
 
-print('Deprecated "TOST" absent:', "TOST" not in full_text)
+tost_absent = "TOST" not in full_text
+double_minus_absent = "--21.7%" not in full_text
+print('Deprecated "TOST" absent:', tost_absent)
+print('Double-minus "--21.7%" absent:', double_minus_absent)
+
+if q_cites or q_refs or missing_terms or not tost_absent or not double_minus_absent:
+    raise SystemExit(
+        f"PDF verification failed: q_cites={len(q_cites)}, q_refs={len(q_refs)}, "
+        f"missing_terms={missing_terms}, tost_absent={tost_absent}, double_minus_absent={double_minus_absent}"
+    )
