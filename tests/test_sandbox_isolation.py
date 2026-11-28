@@ -115,3 +115,34 @@ def test_redact_missing_method_raises_runtime_error():
     source = "package demo;\npublic class EmptyTest { }\n"
     with pytest.raises(RuntimeError, match="Failed to redact trigger method"):
         _redact_java_method(source, "nonExistentTest", file_path="EmptyTest.java")
+
+
+def test_strip_triggering_test_walks_superclass_inheritance(tmp_path: Path):
+    pkg_dir = tmp_path / "src/test/java/org/demo"
+    pkg_dir.mkdir(parents=True)
+    (pkg_dir / "BaseTest.java").write_text(
+        "package org.demo;\n"
+        "public class BaseTest {\n"
+        "    public void testInheritedBug() {\n"
+        "        assertEquals(1, 2);\n"
+        "    }\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    (pkg_dir / "SubTest.java").write_text(
+        "package org.demo;\n"
+        "public class SubTest extends BaseTest {\n"
+        "    public void testChildOnly() { assertTrue(true); }\n"
+        "}\n",
+        encoding="utf-8",
+    )
+
+    redacted = strip_triggering_test_methods(
+        workspace_dir=tmp_path,
+        dir_src_tests="src/test/java",
+        triggering_tests=["org.demo.SubTest::testInheritedBug"],
+    )
+    assert "src/test/java/org/demo/BaseTest.java" in redacted
+    base_text = (pkg_dir / "BaseTest.java").read_text(encoding="utf-8")
+    assert "REDACTED_TRIGGER_TEST" in base_text
+    assert "assertEquals(1, 2)" not in base_text

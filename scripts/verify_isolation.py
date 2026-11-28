@@ -138,10 +138,14 @@ def run_audit(cfg: ExperimentConfig) -> Dict[str, Any]:
 
                     test_file = agent_dir / rel_test
                     if test_file.exists():
-                        text = test_file.read_text(encoding="utf-8", errors="replace")
-                        if "REDACTED_TRIGGER_TEST" not in text:
+                        has_redacted = any(
+                            "REDACTED_TRIGGER_TEST" in (agent_dir / rf).read_text(encoding="utf-8", errors="replace")
+                            for rf in sandbox.blocked_rel_paths
+                            if (agent_dir / rf).exists()
+                        )
+                        if not has_redacted:
                             failures.append(
-                                {"bug_key": bug_key, "reason": f"Missing REDACTED_TRIGGER_TEST in {rel_test}"}
+                                {"bug_key": bug_key, "reason": f"Missing REDACTED_TRIGGER_TEST in redacted files for {rel_test}"}
                             )
             except Exception as exc:
                 failures.append({"bug_key": bug_key, "reason": f"Audit exception: {exc}"})

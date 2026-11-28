@@ -1,0 +1,14 @@
+[
+  {
+    "bug_key": "Lang-14",
+    "project": "Lang",
+    "verdicts": {},
+    "fdg": {}
+  },
+  {
+    "bug_key": "Math-5",
+    "project": "Math",
+    "verdicts": {},
+    "fdg": {}
+  }
+]

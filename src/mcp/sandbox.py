@@ -125,6 +125,52 @@ class TestRunFeedback:
         return "\n\n".join(parts)
 
 
+def _resolve_parent_java_file(
+    workspace_dir: Path,
+    dir_src_tests: str,
+    current_file: Path,
+    source_text: str,
+) -> Optional[Path]:
+    """Resolve the `.java` file for the declared `extends <ParentClass>` if present."""
+    m = re.search(
+        r"\bclass\s+[A-Za-z_]\w*(?:\s*<[^>{]+>)?\s+extends\s+([A-Za-z_][\w.]*)",
+        source_text,
+    )
+    if not m:
+        return None
+    parent_ref = m.group(1).strip()
+    parent_simple = parent_ref.split(".")[-1]
+    if parent_simple in {"Object", "TestCase", "Assert"}:
+        return None
+
+    # 1. Explicit package-qualified reference or matching import
+    if "." in parent_ref:
+        cand = workspace_dir / dir_src_tests / f"{parent_ref.replace('.', '/')}.java"
+        if cand.exists():
+            return cand
+    imp_m = re.search(
+        rf"^\s*import\s+([\w.]+\.{re.escape(parent_simple)})\s*;",
+        source_text,
+        re.MULTILINE,
+    )
+    if imp_m:
+        cand = workspace_dir / dir_src_tests / f"{imp_m.group(1).replace('.', '/')}.java"
+        if cand.exists():
+            return cand
+
+    # 2. Same package directory
+    same_pkg = current_file.parent / f"{parent_simple}.java"
+    if same_pkg.exists():
+        return same_pkg
+
+    # 3. Search under dir_src_tests
+    tests_root = workspace_dir / dir_src_tests
+    if tests_root.exists():
+        for match in sorted(tests_root.rglob(f"{parent_simple}.java")):
+            return match
+    return None
+
+
 def strip_triggering_test_methods(
     workspace_dir: Path,
     dir_src_tests: str,
@@ -132,9 +178,9 @@ def strip_triggering_test_methods(
 ) -> List[str]:
     """Physically redact pre-existing Defects4J triggering test methods from the agent checkout.
 
-    Replaces each triggering test method body with a stub comment so the project still
-    compiles cleanly while removing any ground-truth bug-reproducing logic or assertions.
-    Returns the list of relative test file paths that contained triggering tests.
+    Walks `extends` inheritance chains when a triggering test method is inherited from a parent
+    test class. Raises `RuntimeError` if a triggering method cannot be located and redacted.
+    Returns the list of relative test file paths that were redacted.
     """
     redacted_files: List[str] = []
     by_class: Dict[str, Set[str]] = {}
@@ -145,14 +191,59 @@ def strip_triggering_test_methods(
 
     for cls_name, methods in by_class.items():
         rel_path = f"{dir_src_tests}/{cls_name.replace('.', '/')}.java"
-        full_path = workspace_dir / rel_path
-        if not full_path.exists():
+        start_file = workspace_dir / rel_path
+        if not start_file.exists():
             continue
-        redacted_files.append(rel_path)
-        text = full_path.read_text(encoding="utf-8", errors="replace")
-        for m_name in methods:
-            text = _redact_java_method(text, m_name, file_path=str(full_path))
-        full_path.write_text(text, encoding="utf-8")
+
+        for m_name in sorted(methods):
+            current_file: Optional[Path] = start_file
+            visited: Set[Path] = set()
+            searched_files: List[str] = []
+            redacted = False
+
+            while current_file is not None and current_file not in visited:
+                visited.add(current_file)
+                if not current_file.exists():
+                    break
+                searched_files.append(str(current_file))
+                text = current_file.read_text(encoding="utf-8", errors="replace")
+                try:
+                    new_text = _redact_java_method(text, m_name, file_path=str(current_file))
+                    current_file.write_text(new_text, encoding="utf-8")
+                    rel_redacted = current_file.relative_to(workspace_dir).as_posix()
+                    if rel_redacted not in redacted_files:
+                        redacted_files.append(rel_redacted)
+                    redacted = True
+                    break
+                except RuntimeError:
+                    current_file = _resolve_parent_java_file(
+                        workspace_dir, dir_src_tests, current_file, text
+                    )
+
+            # Fallback scan of sibling .java files in the same package directory
+            if not redacted and start_file.parent.exists():
+                for sib in sorted(start_file.parent.glob("*.java")):
+                    if sib in visited:
+                        continue
+                    visited.add(sib)
+                    searched_files.append(str(sib))
+                    text = sib.read_text(encoding="utf-8", errors="replace")
+                    try:
+                        new_text = _redact_java_method(text, m_name, file_path=str(sib))
+                        sib.write_text(new_text, encoding="utf-8")
+                        rel_redacted = sib.relative_to(workspace_dir).as_posix()
+                        if rel_redacted not in redacted_files:
+                            redacted_files.append(rel_redacted)
+                        redacted = True
+                        break
+                    except RuntimeError:
+                        continue
+
+            if not redacted:
+                raise RuntimeError(
+                    f"Failed to redact trigger method {m_name} (from {cls_name}); "
+                    f"searched files: {searched_files}"
+                )
 
     return redacted_files
 

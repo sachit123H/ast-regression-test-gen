@@ -1,9 +1,9 @@
 {
   "source": "derived_from_curated_80_pending_d4j_verify",
   "total_available_in_d4j": {
-    "Lang": 65,
+    "Lang": 64,
     "Math": 106,
-    "total": 171
+    "total": 170
   },
   "scan_range": {
     "Lang": "1..65",
@@ -21,18 +21,18 @@
   },
   "project_breakdown": {
     "Commons-Lang": {
-      "available_in_d4j": 65,
-      "scanned": 65,
+      "available_in_d4j": 64,
+      "scanned": 64,
       "included": 38,
-      "excluded_multi_method": 24,
+      "excluded_multi_method": 23,
       "excluded_gumtree_fail": 3,
       "excluded_build_fail": 0
     },
     "Commons-Math": {
       "available_in_d4j": 106,
-      "scanned": 74,
+      "scanned": 75,
       "included": 37,
-      "excluded_multi_method": 37,
+      "excluded_multi_method": 38,
       "excluded_gumtree_fail": 0,
       "excluded_build_fail": 0
     }

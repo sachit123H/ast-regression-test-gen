@@ -1,0 +1,14 @@
+{
+  "timestamp_utc": "2026-11-28T04:27:42.687714+00:00",
+  "total_bugs_evaluated": 2,
+  "evaluation_config": {
+    "fdg_alpha": 0.5,
+    "dstar_star": 2,
+    "strict_assertion_only": true,
+    "oracle_repeats": 2,
+    "include_passing_baseline_tests": true,
+    "fdg_use_full_relevant_suite": true,
+    "fdg_max_passing_tests": 50,
+    "fdg_suite_timeout_sec": 300
+  }
+}

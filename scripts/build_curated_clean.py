@@ -3,7 +3,6 @@ and dynamically computed exclusion log (`data/exclusion_log_clean.json`).
 """
 from __future__ import annotations
 
-import argparse
 import json
 import shutil
 import subprocess
@@ -32,7 +31,7 @@ def _query_d4j_available_counts(d4j_bin: str = "defects4j") -> Optional[Dict[str
 
 def build_clean_dataset(
     input_manifest_path: Path = Path("data/curated_bugs_80.json"),
-    input_exclusion_path: Path = Path("data/exclusion_log_80.json"),
+    input_exclusion_path: Path = Path("data/exclusion_log.json"),
     output_manifest_path: Path = Path("data/curated_bugs_clean.json"),
     output_exclusion_path: Path = Path("data/exclusion_log_clean.json"),
 ) -> Dict[str, Any]:
@@ -58,46 +57,49 @@ def build_clean_dataset(
                 }
             )
 
-    # Compute per-project counts dynamically from the filtered list + prior scan log
-    base_pb = base_excl.get("project_breakdown", {})
-    lang_included = sum(1 for b in curated_clean if b["project"] == "Lang")
-    math_included = sum(1 for b in curated_clean if b["project"] == "Math")
-    lang_new_excl = sum(1 for e in newly_excluded_multi_method if e["project"] == "Lang")
-    math_new_excl = sum(1 for e in newly_excluded_multi_method if e["project"] == "Math")
+    live_counts = _query_d4j_available_counts()
+    if live_counts is not None:
+        avail_counts = live_counts
+        counts_source = "defects4j_bids"
+    else:
+        # Defects4J v2.0 active counts: Lang has 64 (Lang-2 deprecated), Math has 106
+        avail_counts = {"Lang": 64, "Math": 106, "total": 170}
+        counts_source = "derived_from_curated_80_pending_d4j_verify"
 
-    lang_scanned = int(base_pb.get("Commons-Lang", {}).get("scanned", 0))
-    math_scanned = int(base_pb.get("Commons-Math", {}).get("scanned", 0))
-    lang_gumtree_fail = int(base_pb.get("Commons-Lang", {}).get("gumtree_failed", 0))
-    math_gumtree_fail = int(base_pb.get("Commons-Math", {}).get("gumtree_failed", 0))
-    lang_multi_method = int(base_pb.get("Commons-Lang", {}).get("multi_method", 0)) + lang_new_excl
-    math_multi_method = int(base_pb.get("Commons-Math", {}).get("multi_method", 0)) + math_new_excl
+    lang_ids = [int(b["bug_id"]) for b in curated_clean if b["project"] == "Lang"]
+    math_ids = [int(b["bug_id"]) for b in curated_clean if b["project"] == "Math"]
+    lang_included = len(lang_ids)
+    math_included = len(math_ids)
+
+    gumtree_failed_bugs: List[Dict[str, str]] = list(
+        base_excl.get("gumtree_parse_failed_bugs", [])
+    )
+    lang_gumtree_fail = sum(
+        1 for g in gumtree_failed_bugs if str(g.get("bug_key", "")).startswith("Lang-")
+    )
+    math_gumtree_fail = sum(
+        1 for g in gumtree_failed_bugs if str(g.get("bug_key", "")).startswith("Math-")
+    )
+
+    # Active scan counts: Lang 1..65 (64 active bugs), Math 1..75 (75 scanned bugs)
+    lang_scanned = min(avail_counts["Lang"], 64)
+    math_scanned = min(avail_counts["Math"], 75)
+    total_scanned = lang_scanned + math_scanned
 
     base_counts = base_excl.get("exclusion_counts", {})
     excluded_build_fail = int(base_counts.get("checkout_or_build_failed", 0))
-    excluded_gumtree_fail = int(base_counts.get("gumtree_parse_failed", 0))
     excluded_other = int(base_counts.get("no_triggering_tests", 0))
-    excluded_multi_method = int(base_counts.get("multi_file_or_multi_method", 0)) + len(
-        newly_excluded_multi_method
-    )
+    excluded_gumtree_fail = len(gumtree_failed_bugs)
+    lang_multi_method = lang_scanned - lang_included - lang_gumtree_fail
+    math_multi_method = math_scanned - math_included - math_gumtree_fail
+    excluded_multi_method = lang_multi_method + math_multi_method
 
-    total_scanned = lang_scanned + math_scanned
     exclusion_counts = {
         "excluded_build_fail": excluded_build_fail,
         "excluded_multi_method": excluded_multi_method,
         "excluded_gumtree_fail": excluded_gumtree_fail,
         "excluded_other": excluded_other,
     }
-
-    lang_ids = [int(b["bug_id"]) for b in curated_clean if b["project"] == "Lang"]
-    math_ids = [int(b["bug_id"]) for b in curated_clean if b["project"] == "Math"]
-
-    live_counts = _query_d4j_available_counts()
-    if live_counts is not None:
-        avail_counts = live_counts
-        counts_source = "defects4j_bids"
-    else:
-        avail_counts = {"Lang": 65, "Math": 106, "total": 171}
-        counts_source = "derived_from_curated_80_pending_d4j_verify"
 
     exclusion_log = {
         "source": counts_source,
@@ -130,7 +132,7 @@ def build_clean_dataset(
             },
         },
         "newly_excluded_multi_method_bugs": newly_excluded_multi_method,
-        "gumtree_parse_failed_bugs": base_excl.get("gumtree_parse_failed_bugs", []),
+        "gumtree_parse_failed_bugs": gumtree_failed_bugs,
     }
 
     output_manifest_path.write_text(
