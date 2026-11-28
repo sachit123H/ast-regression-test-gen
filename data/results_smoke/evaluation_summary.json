@@ -2,13 +2,176 @@
   {
     "bug_key": "Lang-14",
     "project": "Lang",
-    "verdicts": {},
-    "fdg": {}
+    "verdicts": {
+      "raw_diff": {
+        "bug_key": "Lang-14",
+        "condition": "raw_diff",
+        "outcome_pair": "fail/pass",
+        "classification": "VALID_ASSERTION",
+        "is_valid_strict_assertion": true,
+        "is_valid_libro": true,
+        "prefix_failure_type": "ASSERTION_FAILURE",
+        "postfix_compiled": true,
+        "postfix_passed": true,
+        "postfix_failure_details": "",
+        "harness_prefix_runs": [
+          "fail",
+          "fail"
+        ],
+        "harness_postfix_runs": [
+          "pass",
+          "pass"
+        ],
+        "is_flaky": false,
+        "harness_prefix_failure_type": "assertion_failure",
+        "valid_strict": true,
+        "valid_differential": true,
+        "valid": true
+      },
+      "ast_edit": {
+        "bug_key": "Lang-14",
+        "condition": "ast_edit",
+        "outcome_pair": "fail/pass",
+        "classification": "VALID_ASSERTION",
+        "is_valid_strict_assertion": true,
+        "is_valid_libro": true,
+        "prefix_failure_type": "ASSERTION_FAILURE",
+        "postfix_compiled": true,
+        "postfix_passed": true,
+        "postfix_failure_details": "",
+        "harness_prefix_runs": [
+          "fail",
+          "fail"
+        ],
+        "harness_postfix_runs": [
+          "pass",
+          "pass"
+        ],
+        "is_flaky": false,
+        "harness_prefix_failure_type": "assertion_failure",
+        "valid_strict": true,
+        "valid_differential": true,
+        "valid": true
+      }
+    },
+    "fdg": {
+      "raw_diff": {
+        "ochiai": {
+          "formula": "ochiai",
+          "split": 0.998913,
+          "cover": 0.002614,
+          "fdg": 0.500764,
+          "ag_before": 15,
+          "ag_after": 16,
+          "baseline_rank": 1,
+          "augmented_rank": 1,
+          "delta_rank": 0,
+          "baseline_best_rank": 1,
+          "augmented_best_rank": 1,
+          "rank_improvement": 0,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.0
+        },
+        "dstar": {
+          "formula": "dstar",
+          "split": 0.998854,
+          "cover": 0.00244,
+          "fdg": 0.500647,
+          "ag_before": 15,
+          "ag_after": 16,
+          "baseline_rank": 1,
+          "augmented_rank": 1,
+          "delta_rank": 0,
+          "baseline_best_rank": 1,
+          "augmented_best_rank": 1,
+          "rank_improvement": 0,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.0
+        }
+      },
+      "ast_edit": {
+        "ochiai": {
+          "formula": "ochiai",
+          "split": 0.998913,
+          "cover": 0.002614,
+          "fdg": 0.500764,
+          "ag_before": 15,
+          "ag_after": 16,
+          "baseline_rank": 1,
+          "augmented_rank": 1,
+          "delta_rank": 0,
+          "baseline_best_rank": 1,
+          "augmented_best_rank": 1,
+          "rank_improvement": 0,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.0
+        },
+        "dstar": {
+          "formula": "dstar",
+          "split": 0.998854,
+          "cover": 0.00244,
+          "fdg": 0.500647,
+          "ag_before": 15,
+          "ag_after": 16,
+          "baseline_rank": 1,
+          "augmented_rank": 1,
+          "delta_rank": 0,
+          "baseline_best_rank": 1,
+          "augmented_best_rank": 1,
+          "rank_improvement": 0,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.0
+        }
+      }
+    }
   },
   {
     "bug_key": "Math-5",
     "project": "Math",
-    "verdicts": {},
+    "verdicts": {
+      "raw_diff": {
+        "bug_key": "Math-5",
+        "condition": "raw_diff",
+        "outcome_pair": "compile_error/n_a",
+        "classification": "COMPILE_ERROR",
+        "is_valid_strict_assertion": false,
+        "is_valid_libro": false,
+        "prefix_failure_type": "COMPILE_ERROR",
+        "postfix_compiled": false,
+        "postfix_passed": false,
+        "postfix_failure_details": "Compilation timed out after 180s",
+        "harness_prefix_runs": [],
+        "harness_postfix_runs": [],
+        "is_flaky": false,
+        "harness_prefix_failure_type": "compile_error",
+        "valid_strict": false,
+        "valid_differential": false,
+        "valid": false
+      },
+      "ast_edit": {
+        "bug_key": "Math-5",
+        "condition": "ast_edit",
+        "outcome_pair": "compile_error/n_a",
+        "classification": "COMPILE_ERROR",
+        "is_valid_strict_assertion": false,
+        "is_valid_libro": false,
+        "prefix_failure_type": "COMPILE_ERROR",
+        "postfix_compiled": false,
+        "postfix_passed": false,
+        "postfix_failure_details": "Compilation timed out after 180s",
+        "harness_prefix_runs": [],
+        "harness_postfix_runs": [],
+        "is_flaky": false,
+        "harness_prefix_failure_type": "compile_error",
+        "valid_strict": false,
+        "valid_differential": false,
+        "valid": false
+      }
+    },
     "fdg": {}
   }
 ]

@@ -1,10 +1,12 @@
 """Unit tests for Cobertura XML parsing and JUnit failure classification."""
 
 from pathlib import Path
+import signal
+import subprocess
 from types import SimpleNamespace
 
 from src.evaluation.cobertura_parser import build_coverage_matrix, parse_cobertura_xml
-from src.evaluation.oracle import evaluate_differential_oracle
+from src.evaluation.oracle import _inject_and_compile, evaluate_differential_oracle
 from src.evaluation.pipeline import _find_faulty_methods
 from src.mcp.sandbox import classify_junit_failure, parse_enclosing_method_coverage
 
@@ -242,3 +244,116 @@ def test_oracle_classifies_sut_runtime_exception_vs_test_setup_error(tmp_path: P
     assert v_setup.harness_prefix_failure_type == "test_setup_error"
     assert v_setup.valid_strict is False
     assert v_setup.valid_differential is False
+
+
+def test_oracle_handles_compile_timeout_gracefully(tmp_path: Path, monkeypatch):
+    bug, trial, pre_dir, post_dir = _make_oracle_bug_and_dirs(tmp_path)
+
+    def fake_run(cmd, cwd=None, **kwargs):
+        raise subprocess.TimeoutExpired(cmd=cmd, timeout=180)
+
+    monkeypatch.setattr("src.evaluation.oracle.subprocess.run", fake_run)
+    verdict = evaluate_differential_oracle(
+        bug=bug,
+        trial=trial,
+        postfix_checkout_dir=post_dir,
+        prefix_checkout_dir=pre_dir,
+        compile_timeout=180,
+        oracle_repeats=2,
+    )
+    assert verdict.classification == "COMPILE_ERROR"
+    assert verdict.outcome_pair == "compile_error/n_a"
+    assert verdict.prefix_failure_type == "COMPILE_ERROR"
+    assert verdict.harness_prefix_failure_type == "compile_error"
+    assert verdict.postfix_compiled is False
+    assert verdict.postfix_passed is False
+    assert verdict.valid is False
+    assert verdict.valid_strict is False
+    assert verdict.valid_differential is False
+    assert "Compilation timed out after 180s" in verdict.postfix_failure_details
+
+
+def test_oracle_handles_postfix_compile_timeout_gracefully(tmp_path: Path, monkeypatch):
+    bug, trial, pre_dir, post_dir = _make_oracle_bug_and_dirs(tmp_path)
+
+    def fake_run(cmd, cwd=None, **kwargs):
+        if "compile" in cmd:
+            if "_eval_post_" in str(cwd):
+                raise subprocess.TimeoutExpired(cmd=cmd, timeout=180)
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        (Path(cwd) / "failing_tests").write_text(
+            "--- org.apache.commons.lang3.AgentGeneratedBRTTest::testReproduceBug\n"
+            "junit.framework.AssertionFailedError: expected:<true> but was:<false>\n"
+            "\tat org.apache.commons.lang3.AgentGeneratedBRTTest.testReproduceBug(AgentGeneratedBRTTest.java:10)\n",
+            encoding="utf-8",
+        )
+        return SimpleNamespace(returncode=1, stdout="Failing tests: 1\n", stderr="")
+
+    monkeypatch.setattr("src.evaluation.oracle.subprocess.run", fake_run)
+    verdict = evaluate_differential_oracle(
+        bug=bug,
+        trial=trial,
+        postfix_checkout_dir=post_dir,
+        prefix_checkout_dir=pre_dir,
+        compile_timeout=180,
+        oracle_repeats=2,
+    )
+    assert verdict.classification == "COMPILE_ERROR"
+    assert verdict.outcome_pair == "fail/compile_error"
+    assert verdict.harness_prefix_failure_type == "compile_error"
+    assert verdict.postfix_compiled is False
+    assert verdict.valid is False
+    assert "Compilation timed out after 180s" in verdict.postfix_failure_details
+
+
+def test_oracle_posix_timeout_kills_process_group(tmp_path: Path, monkeypatch):
+    pre_dir = tmp_path / "pre"
+    work_dir = tmp_path / "work"
+    (pre_dir / "src/test/java/org/demo").mkdir(parents=True)
+
+    killed_groups = []
+    popen_kwargs = {}
+
+    class _FakePopen:
+        pid = 4242
+
+        def __init__(self, cmd, **kwargs):
+            popen_kwargs.update(kwargs)
+            self.cmd = cmd
+            self.returncode = None
+
+        def communicate(self, timeout=None):
+            if timeout == 180:
+                raise subprocess.TimeoutExpired(cmd=self.cmd, timeout=180)
+            return "", ""
+
+        def kill(self):
+            pass
+
+        def wait(self, timeout=None):
+            return 0
+
+    monkeypatch.setattr("src.evaluation.oracle.subprocess.Popen", _FakePopen)
+    monkeypatch.setattr("src.evaluation.oracle.os.name", "posix")
+    monkeypatch.setattr("src.evaluation.oracle.os.getpgid", lambda pid: pid, raising=False)
+    monkeypatch.setattr(
+        "src.evaluation.oracle.os.killpg",
+        lambda pgid, sig: killed_groups.append((pgid, sig)),
+        raising=False,
+    )
+
+    ok, err = _inject_and_compile(
+        base_checkout_dir=pre_dir,
+        work_dir=work_dir,
+        dir_src_tests="src/test/java",
+        pkg="org.demo",
+        test_cls="AgentGeneratedBRTTest",
+        java_source="package org.demo; public class AgentGeneratedBRTTest {}",
+        d4j_bin="defects4j",
+        compile_timeout=180,
+        is_chart=False,
+    )
+    assert ok is False
+    assert err == "Compilation timed out after 180s"
+    assert popen_kwargs.get("start_new_session") is True
+    assert killed_groups == [(4242, getattr(signal, "SIGKILL", signal.SIGTERM))]

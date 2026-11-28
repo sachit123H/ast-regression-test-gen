@@ -55,7 +55,7 @@ class DatasetConfig:
 @dataclass
 class AgentConfig:
     provider: str = "openai"
-    model: str = "gpt-4o-2024-08-06"
+    model: str = "gpt-5.2"
     temperature: float = 0.0
     max_tokens: int = 4096
     max_retries: int = 5

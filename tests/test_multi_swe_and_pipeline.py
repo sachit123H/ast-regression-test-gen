@@ -6,7 +6,10 @@ from unittest.mock import patch
 
 from src.dataset.defects4j_curate import find_enclosing_methods, parse_diff_changed_lines
 from src.dataset.multi_swe_bench import build_multi_swe_manifest
-from src.evaluation.pipeline import extract_relevant_passing_test_fqns
+from src.evaluation.pipeline import (
+    _measure_single_test_cobertura,
+    extract_relevant_passing_test_fqns,
+)
 
 
 def test_multi_swe_manifest_writes_exclusion_audit(tmp_path: Path):
@@ -124,3 +127,23 @@ def test_parse_multiline_java_method_signature_and_seed_schema(tmp_path: Path):
     assert len(items) == 0
     excl = json.loads((tmp_path / "excl.json").read_text(encoding="utf-8"))
     assert excl["exclusion_counts"]["issue_leaked_brt"] == 1
+
+
+def test_measure_single_test_cobertura_handles_timeout_gracefully(tmp_path: Path):
+    import subprocess
+
+    timed_out_counter = [0]
+    with patch(
+        "src.evaluation.pipeline.subprocess.run",
+        side_effect=subprocess.TimeoutExpired(cmd=["defects4j", "coverage"], timeout=120),
+    ):
+        cov = _measure_single_test_cobertura(
+            prefix_work_dir=tmp_path,
+            fqn_test="org.demo.MathTest::testSlow",
+            relevant_classes=["org.demo.Math"],
+            timeout=120,
+            bug_key="Math-5",
+            timed_out_counter=timed_out_counter,
+        )
+    assert cov is None
+    assert timed_out_counter == [1]

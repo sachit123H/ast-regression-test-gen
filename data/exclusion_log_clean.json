@@ -1,5 +1,5 @@
 {
-  "source": "derived_from_curated_80_pending_d4j_verify",
+  "source": "defects4j_bids",
   "total_available_in_d4j": {
     "Lang": 64,
     "Math": 106,

@@ -2,9 +2,11 @@
 
 from pathlib import Path
 import os
+from types import SimpleNamespace
 from typing import Any, Dict, List
 
-from src.agent.llm_client import LLMResponse, ToolCall, _load_dotenv_if_present
+from src.agent.llm_client import LLMClient, LLMResponse, ToolCall, _load_dotenv_if_present
+from src.config import AgentConfig, ExperimentConfig
 from src.agent.loop import run_agentic_trial
 from src.agent.prompts import (
     NEUTRAL_TEST_CLASS_NAME,
@@ -208,3 +210,80 @@ def test_run_agentic_trial_persists_transcript_and_tool_call_log(tmp_path: Path)
     assert payload["model_name"] == "dummy-tool-model"
     assert payload["opaque_case_id"] == make_opaque_case_id("Demo-2")
     assert payload["inline_enclosing_method"] is True
+
+
+def test_experiment_configs_default_to_gpt_5_2():
+    assert AgentConfig().model == "gpt-5.2"
+    assert ExperimentConfig.from_yaml("configs/experiment.yaml").agent.model == "gpt-5.2"
+    assert ExperimentConfig.from_yaml("configs/smoke_2.yaml").agent.model == "gpt-5.2"
+
+
+def test_llm_client_gpt52_uses_max_completion_tokens_and_safe_params(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-dummy")
+    seen_kwargs: List[Dict[str, Any]] = []
+
+    def _fake_create(**kwargs: Any) -> Any:
+        seen_kwargs.append(dict(kwargs))
+        return SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content="ok", tool_calls=[]))],
+            usage=SimpleNamespace(prompt_tokens=12, completion_tokens=4),
+        )
+
+    fake_client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=_fake_create))
+    )
+
+    client_52 = LLMClient(provider="openai", model="gpt-5.2", temperature=0.0, max_tokens=4096)
+    client_52._client = fake_client
+    resp = client_52.chat_with_tools(messages=[{"role": "user", "content": "hi"}], tools=TOOL_SCHEMAS)
+    assert resp.text == "ok"
+    kw_52 = seen_kwargs[-1]
+    assert kw_52["model"] == "gpt-5.2"
+    assert kw_52["max_completion_tokens"] == 4096
+    assert "max_tokens" not in kw_52
+    assert kw_52["temperature"] == 0.0
+    assert kw_52["reasoning_effort"] == "none"
+
+    client_o3 = LLMClient(provider="openai", model="o3-mini", temperature=0.0, max_tokens=2048)
+    client_o3._client = fake_client
+    client_o3.chat_with_tools(messages=[{"role": "user", "content": "hi"}], tools=TOOL_SCHEMAS)
+    kw_o3 = seen_kwargs[-1]
+    assert kw_o3["max_completion_tokens"] == 2048
+    assert "max_tokens" not in kw_o3
+    assert "temperature" not in kw_o3
+    assert "reasoning_effort" not in kw_o3
+
+    client_4o = LLMClient(provider="openai", model="gpt-4o-2024-08-06", temperature=0.0, max_tokens=1024)
+    client_4o._client = fake_client
+    client_4o.chat_with_tools(messages=[{"role": "user", "content": "hi"}], tools=TOOL_SCHEMAS)
+    kw_4o = seen_kwargs[-1]
+    assert kw_4o["max_tokens"] == 1024
+    assert "max_completion_tokens" not in kw_4o
+    assert kw_4o["temperature"] == 0.0
+
+
+def test_llm_client_gpt52_retries_without_temperature_if_400_rejected(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-dummy")
+    calls: List[Dict[str, Any]] = []
+
+    def _fake_create(**kwargs: Any) -> Any:
+        calls.append(dict(kwargs))
+        if len(calls) == 1:
+            raise RuntimeError("Error code: 400 - Unsupported parameter: 'temperature'")
+        return SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content="recovered", tool_calls=[]))],
+            usage=SimpleNamespace(prompt_tokens=10, completion_tokens=3),
+        )
+
+    client = LLMClient(provider="openai", model="gpt-5.2", temperature=0.0, max_tokens=4096)
+    client._client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=_fake_create))
+    )
+    resp = client.chat_with_tools(messages=[{"role": "user", "content": "hi"}], tools=TOOL_SCHEMAS)
+    assert resp.text == "recovered"
+    assert len(calls) == 2
+    assert "temperature" in calls[0] and "reasoning_effort" in calls[0]
+    assert "temperature" not in calls[1]
+    assert "reasoning_effort" not in calls[1]
+    assert calls[1]["max_completion_tokens"] == 4096
+    assert "max_tokens" not in calls[1]

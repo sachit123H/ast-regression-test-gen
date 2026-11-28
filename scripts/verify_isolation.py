@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -22,7 +24,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from src.config import ExperimentConfig
-from src.mcp.sandbox import PrefixSandbox, SandboxSecurityError
+from src.mcp.sandbox import PrefixSandbox, SandboxSecurityError, get_d4j_env, wrap_d4j_cmd
 
 
 def _run_synthetic_audit() -> None:
@@ -83,7 +85,30 @@ def _run_synthetic_audit() -> None:
         assert "REDACTED_TRIGGER_TEST" in redacted_text
 
 
-def run_audit(cfg: ExperimentConfig) -> Dict[str, Any]:
+def _ensure_prefix_checkout(cfg: ExperimentConfig, bug: Dict[str, Any], raw_pre_dir: Path) -> bool:
+    """Materialize pre-fix checkout via defects4j if missing."""
+    proj = str(bug["project"])
+    bid = int(bug.get("bug_id") or str(bug["bug_key"]).split("-")[1])
+    raw_pre_dir.parent.mkdir(parents=True, exist_ok=True)
+    cmd = wrap_d4j_cmd(
+        [cfg.tools.defects4j_bin, "checkout", "-p", proj, "-v", f"{bid}b", "-w", str(raw_pre_dir)],
+        is_chart=(proj == "Chart"),
+    )
+    proc = subprocess.run(
+        cmd,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=180,
+        env=get_d4j_env(),
+    )
+    if proc.returncode != 0:
+        shutil.rmtree(raw_pre_dir, ignore_errors=True)
+        return False
+    return True
+
+
+def run_audit(cfg: ExperimentConfig, auto_checkout: bool = True) -> Dict[str, Any]:
     _run_synthetic_audit()
 
     manifest_path = cfg.paths.curated_manifest
@@ -101,8 +126,14 @@ def run_audit(cfg: ExperimentConfig) -> Dict[str, Any]:
             bug_key = bug["bug_key"]
             raw_pre_dir = cfg.paths.prefix_root / f"{bug_key}_raw"
             if not raw_pre_dir.exists():
-                checkouts_missing += 1
-                continue
+                if auto_checkout and shutil.which(cfg.tools.defects4j_bin):
+                    ok = _ensure_prefix_checkout(cfg, bug, raw_pre_dir)
+                    if not ok:
+                        failures.append({"bug_key": bug_key, "reason": "auto-checkout failed"})
+                        continue
+                else:
+                    checkouts_missing += 1
+                    continue
 
             checkouts_audited += 1
             agent_dir = tmp_root / f"{bug_key}_agent"
@@ -173,9 +204,22 @@ def main() -> None:
         action="store_true",
         help="Allow synthetic-only pass when no pre-fix checkouts are materialized on disk.",
     )
+    parser.add_argument(
+        "--auto-checkout",
+        dest="auto_checkout",
+        action="store_true",
+        default=True,
+        help="Automatically checkout missing pre-fix workspaces via defects4j (default: True).",
+    )
+    parser.add_argument(
+        "--no-auto-checkout",
+        dest="auto_checkout",
+        action="store_false",
+        help="Do not auto-checkout missing pre-fix workspaces.",
+    )
     args = parser.parse_args()
     cfg = ExperimentConfig.from_yaml(args.config)
-    res = run_audit(cfg)
+    res = run_audit(cfg, auto_checkout=args.auto_checkout)
     if not res["passed"]:
         print(f"ISOLATION AUDIT FAILED: {res['failures']}")
         sys.exit(1)

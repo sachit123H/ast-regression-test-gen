@@ -1,16 +1,19 @@
 \begin{table}[t]
 \centering
 \small
-\caption{RQ2: Paired Fault Diagnosability Gain (FDG, $\alpha=0.5$) and $\Delta$AP over Strict-Valid Paired Subset ($N_{\text{paired}}=10$; AST wins/ties/raw wins = 1/6/3).}
+\caption{RQ2: Paired Fault Diagnosability Gain (FDG, $\alpha=0.5$), Split, Cover, $\Delta\text{Rank}$, and $\Delta$AP over Strict-Valid Paired Subset ($N_{\text{paired}}=33$; AST wins/ties/raw wins = 3/26/4).}
 \label{tab:rq2_fdg}
 \resizebox{\columnwidth}{!}{%
-\begin{tabular}{lrrrrr}
+\begin{tabular}{lrrrrrr}
 \toprule
-Metric & Raw Diff Mean & AST Edit Mean & $\Delta$ (AST$-$Raw) & Wilcoxon $p$ & $\hat{A}_{12}$ \\
+Metric & Raw Mean & AST Mean & $\Delta$ (AST$-$Raw) & BCa 95\% CI & Wilcoxon $p$ & $r_{\text{rb}}$ \\
 \midrule
-FDG (Ochiai, primary) & 0.5047 & 0.5039 & -0.0008 & 0.6250 & 0.500 \\
-FDG (DStar, $*=2$) & 0.4988 & 0.4982 & -0.0006 & 0.6250 & 0.490 \\
-$\Delta$AP (Ochiai) & +0.0127 & +0.0627 & +0.0500 & 1.0000 & 0.550 \\
+FDG (Ochiai, primary) & 0.5150 & 0.5131 & -0.0019 & [-0.0072, +0.0000] & 0.4990 & -0.286 \\
+Split (Ochiai) & 0.8916 & 0.8911 & -0.0005 & [-0.0026, -0.0000] & 0.1088 & -1.000 \\
+Cover (Ochiai) & 0.1385 & 0.1351 & -0.0034 & [-0.0137, +0.0006] & 1.0000 & 0.000 \\
+FDG (DStar, $*=2$) & 0.5023 & 0.5003 & -0.0020 & [-0.0068, -0.0002] & 0.3980 & -0.357 \\
+$\Delta\text{Rank}$ (Ochiai) & +1.12 & +1.12 & +0.00 & [-0.0909, +0.0909] & 1.0000 & 0.000 \\
+$\Delta$AP (Ochiai) & +0.0350 & +0.0377 & +0.0027 & [-0.0053, +0.0131] & 0.5930 & 0.333 \\
 \bottomrule
 \end{tabular}%
 }

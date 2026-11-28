@@ -99,6 +99,18 @@ class LLMResponse:
     completion_tokens: int = 0
 
 
+def _is_reasoning_or_gpt5_model(model: str) -> bool:
+    """Return True for OpenAI GPT-5 and o-series models using `max_completion_tokens`."""
+    normalized = model.strip().lower().rsplit("/", 1)[-1]
+    return normalized.startswith(("gpt-5", "o1", "o3", "o4"))
+
+
+def _supports_temperature_with_reasoning_none(model: str) -> bool:
+    """Return True for GPT-5.1/5.2 models that accept `temperature` when `reasoning_effort='none'`."""
+    normalized = model.strip().lower().rsplit("/", 1)[-1]
+    return normalized.startswith(("gpt-5.1", "gpt-5.2"))
+
+
 class LLMClient:
     """Thin wrapper normalizing OpenAI and Anthropic tool-calling APIs."""
 
@@ -106,7 +118,7 @@ class LLMClient:
         self,
         provider: str,
         model: str,
-        temperature: float = 0.0,
+        temperature: Optional[float] = 0.0,
         max_tokens: int = 4096,
         api_base_url: Optional[str] = None,
     ) -> None:
@@ -144,22 +156,57 @@ class LLMClient:
             return self._call_openai(messages, tools)
         return self._call_anthropic(messages, tools)
 
+    def _build_openai_kwargs(
+        self,
+        messages: List[Dict[str, Any]],
+        tools: List[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """Build OpenAI chat completion kwargs compatible with legacy and GPT-5/o-series models."""
+        kwargs: Dict[str, Any] = {
+            "model": self.model,
+            "messages": messages,
+            "tools": tools,
+            "tool_choice": "auto",
+        }
+        if _is_reasoning_or_gpt5_model(self.model):
+            kwargs["max_completion_tokens"] = self.max_tokens
+            if self.temperature is not None and _supports_temperature_with_reasoning_none(self.model):
+                kwargs["temperature"] = self.temperature
+                kwargs["reasoning_effort"] = "none"
+        else:
+            kwargs["max_tokens"] = self.max_tokens
+            if self.temperature is not None:
+                kwargs["temperature"] = self.temperature
+        return kwargs
+
     def _call_openai(
         self,
         messages: List[Dict[str, Any]],
         tools: List[Dict[str, Any]],
     ) -> LLMResponse:
-        def _invoke():
-            return self._client.chat.completions.create(
-                model=self.model,
-                messages=messages,
-                tools=tools,
-                tool_choice="auto",
-                temperature=self.temperature,
-                max_tokens=self.max_tokens,
-            )
+        kwargs = self._build_openai_kwargs(messages, tools)
 
-        resp = _retry_with_backoff(_invoke)
+        try:
+            resp = _retry_with_backoff(lambda: self._client.chat.completions.create(**kwargs))
+        except Exception as exc:
+            err_lower = str(exc).lower()
+            is_param_400 = any(
+                tok in err_lower
+                for tok in ("unsupported", "not supported", "invalid_request_error", "400")
+            )
+            if (
+                is_param_400
+                and ("temperature" in err_lower or "reasoning_effort" in err_lower)
+                and ("temperature" in kwargs or "reasoning_effort" in kwargs)
+            ):
+                fallback_kwargs = dict(kwargs)
+                fallback_kwargs.pop("temperature", None)
+                fallback_kwargs.pop("reasoning_effort", None)
+                resp = _retry_with_backoff(
+                    lambda: self._client.chat.completions.create(**fallback_kwargs)
+                )
+            else:
+                raise
         msg = resp.choices[0].message
         tool_calls: List[ToolCall] = []
         for tc in msg.tool_calls or []:

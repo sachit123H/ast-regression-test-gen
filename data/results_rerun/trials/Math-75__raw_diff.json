@@ -1,0 +1,170 @@
+{
+  "bug_key": "Math-75",
+  "condition": "raw_diff",
+  "model": "gpt-5.2",
+  "terminated_reason": "PREFIX_FAIL_REACHED",
+  "num_run_test_attempts": 2,
+  "num_get_context_calls": 1,
+  "prompt_tokens": 5989,
+  "completion_tokens": 582,
+  "wall_time_sec": 38.092,
+  "final_package_name": "org.apache.commons.math.stat",
+  "final_test_class_name": "AgentGeneratedBRTTest",
+  "final_test_method_name": "testReproduceBug",
+  "final_java_source": "package org.apache.commons.math.stat;\n\nimport org.junit.Test;\nimport static org.junit.Assert.*;\n\npublic class AgentGeneratedBRTTest {\n\n    @Test\n    public void testReproduceBug() {\n        Frequency f = new Frequency();\n        // Add values: 1 occurs once, 2 occurs twice => total 3\n        f.addValue(1);\n        f.addValue(2);\n        f.addValue(2);\n\n        // For v=1, cumulative percentage (<=1) is 1/3, but percentage equal to 1 is also 1/3.\n        // Use v=2 where cumulative percentage differs from exact percentage.\n        // Exact pct(2) = 2/3, cumulative pct(2) = 1.\n        double pct = f.getPct((Object) Integer.valueOf(2));\n        assertEquals(\"Deprecated getPct(Object) should return non-cumulative percentage\", 2.0 / 3.0, pct, 1e-12);\n    }\n}\n",
+  "final_prefix_failure_type": "ASSERTION_FAILURE",
+  "attempts": [
+    {
+      "attempt_index": 1,
+      "package_name": "org.apache.commons.math.stat",
+      "test_class_name": "AgentGeneratedBRTTest",
+      "test_method_name": "testReproduceBug",
+      "java_source": "package org.apache.commons.math.stat;\n\nimport org.junit.Test;\nimport static org.junit.Assert.*;\n\npublic class AgentGeneratedBRTTest {\n\n    @Test\n    public void testReproduceBug() {\n        Frequency f = new Frequency();\n        // Add values: 1 occurs once, 2 occurs twice => total 3\n        f.addValue(1);\n        f.addValue(2);\n        f.addValue(2);\n\n        // Correct percentage for value 1 is 1/3.\n        // Buggy implementation of deprecated getPct(Object) delegates to getCumPct,\n        // which returns cumulative percentage (<= v), yielding 1.0/3 + 2.0/3 = 1.0.\n        double pct = f.getPct((Object) Integer.valueOf(1));\n        assertEquals(\"Deprecated getPct(Object) should return non-cumulative percentage\", 1.0 / 3.0, pct, 1e-12);\n    }\n}\n",
+      "compiled": true,
+      "passed_on_prefix": true,
+      "failure_type": "PASS",
+      "exception_type": "",
+      "exception_message": "",
+      "enclosing_method_hit": true,
+      "enclosing_method_covered_lines": [
+        303
+      ],
+      "enclosing_method_missed_lines": []
+    },
+    {
+      "attempt_index": 2,
+      "package_name": "org.apache.commons.math.stat",
+      "test_class_name": "AgentGeneratedBRTTest",
+      "test_method_name": "testReproduceBug",
+      "java_source": "package org.apache.commons.math.stat;\n\nimport org.junit.Test;\nimport static org.junit.Assert.*;\n\npublic class AgentGeneratedBRTTest {\n\n    @Test\n    public void testReproduceBug() {\n        Frequency f = new Frequency();\n        // Add values: 1 occurs once, 2 occurs twice => total 3\n        f.addValue(1);\n        f.addValue(2);\n        f.addValue(2);\n\n        // For v=1, cumulative percentage (<=1) is 1/3, but percentage equal to 1 is also 1/3.\n        // Use v=2 where cumulative percentage differs from exact percentage.\n        // Exact pct(2) = 2/3, cumulative pct(2) = 1.\n        double pct = f.getPct((Object) Integer.valueOf(2));\n        assertEquals(\"Deprecated getPct(Object) should return non-cumulative percentage\", 2.0 / 3.0, pct, 1e-12);\n    }\n}\n",
+      "compiled": true,
+      "passed_on_prefix": false,
+      "failure_type": "ASSERTION_FAILURE",
+      "exception_type": "junit.framework.AssertionFailedError",
+      "exception_message": "Deprecated getPct(Object) should return non-cumulative percentage expected:<0.6666666666666666> but was:<1.0>",
+      "enclosing_method_hit": true,
+      "enclosing_method_covered_lines": [
+        303
+      ],
+      "enclosing_method_missed_lines": []
+    }
+  ],
+  "transcript": [
+    {
+      "role": "system",
+      "content": "You are an expert Java software testing engineer.\n\nYour task is to write a single, self-contained JUnit bug-reproducing test (BRT) for a bug-fixing commit.\nYou are operating against the **pre-fix (buggy)** version of the repository.\nA valid bug-reproducing test MUST:\n1. Compile cleanly against the pre-fix version.\n2. Exercise the buggy behavior introduced/addressed by the commit and **fail on the pre-fix version** with a meaningful JUnit assertion failure (e.g., `assertEquals`, `assertTrue`, `assertFalse`, `assertNotNull`, or an expected-behavior check that fails because the pre-fix code produces the wrong output or throws an unexpected bug exception).\n3. Assert the **correct (post-fix) expected behavior**, so that once the fix is applied, the test will **pass on the post-fix version**.\n\nAvailable tools (all operate strictly on the pre-fix checkout):\n- `get_context(rel_path, start_line, end_line)`: Inspect surrounding Java source code in the pre-fix checkout.\n- `run_test(package_name, test_class_name, test_method_name, java_source)`: Compile and execute your candidate JUnit test against the pre-fix version and receive compiler output, execution outcome, and diagnostic coverage for the enclosing method.\n\nRules:\n- Put your test in the same Java package as the target class so package-private members are accessible if needed, using the exact test class name provided in the user prompt.\n- Use JUnit 4 (`org.junit.Test`, `org.junit.Assert.*`) or JUnit 3 (`junit.framework.TestCase`) matching the project's convention (you can check imports in the target file or existing non-triggering tests).\n- Do NOT write trivial tests that fail due to bad setup, missing mocks, or unrelated runtime errors.\n- Coverage feedback is purely diagnostic to help you see whether your test reached the enclosing method \u2014 do not chase coverage for its own sake.\n- Stop as soon as `run_test` reports that your test compiles and fails on the pre-fix version for the right reason.\n"
+    },
+    {
+      "role": "user",
+      "content": "## Target Bug Context\n- **Case ID:** `CASE_DB4A9181`\n- **Modified File (pre-fix):** `src/main/java/org/apache/commons/math/stat/Frequency.java`\n- **Target Class:** `org.apache.commons.math.stat.Frequency`\n- **Java Package Declaration:** `package org.apache.commons.math.stat;`\n- **JUnit Style Hint:** Use JUnit 4 (`import org.junit.Test; import static org.junit.Assert.*;`).\n- **Enclosing Method (pre-fix lines 302-304):** `getPct`\n- **Required Test Class Name:** `AgentGeneratedBRTTest`\n- **Required Test Method Name:** `testReproduceBug`\n\n## Enclosing Method Context (Pre-Fix `getPct`, lines 302-304)\n```java\n302 |     public double getPct(Object v) {\n 303 |         return getCumPct((Comparable<?>) v);\n 304 |     }\n```\n\n## Bug-Fixing Change Representation (Raw Unified Diff (`git diff`))\n```diff\ndiff --git aa/src/main/java/org/apache/commons/math/stat/Frequency.java bb/src/main/java/org/apache/commons/math/stat/Frequency.java\nindex c45d728..68c8bf2 100644\n--- aa/src/main/java/org/apache/commons/math/stat/Frequency.java\n+++ bb/src/main/java/org/apache/commons/math/stat/Frequency.java\n@@ -300,7 +300,7 @@ public class Frequency implements Serializable {\n      */\n     @Deprecated\n     public double getPct(Object v) {\n-        return getCumPct((Comparable<?>) v);\n+        return getPct((Comparable<?>) v);\n     }\n \n     /**\n```\n\n## Instructions\n1. Inspect the inlined pre-fix enclosing method above; if you need imports, fields, or helper classes, call `get_context` on `src/main/java/org/apache/commons/math/stat/Frequency.java` or related files.\n2. Call `run_test` with a complete, compilable Java test class starting with `package org.apache.commons.math.stat;`, named `AgentGeneratedBRTTest`, containing `@Test public void testReproduceBug()`.\n3. Use the compiler output, execution outcome, and diagnostic method coverage from `run_test` to refine your test until it compiles and reproduces the bug on the pre-fix version (up to 5 test-execution attempts).\n"
+    },
+    {
+      "role": "assistant",
+      "content": "",
+      "tool_calls": [
+        {
+          "id": "call_FTiR2sDqUXUh2k8XlROB61Qg",
+          "type": "function",
+          "function": {
+            "name": "get_context",
+            "arguments": "{\"rel_path\": \"src/main/java/org/apache/commons/math/stat/Frequency.java\", \"start_line\": 250, \"end_line\": 340}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_FTiR2sDqUXUh2k8XlROB61Qg",
+      "content": "// File: src/main/java/org/apache/commons/math/stat/Frequency.java (pre-fix lines 250-340 of 593)\n 250 |             if (count != null) {\n 251 |                 result = count.longValue();\n 252 |             }\n 253 |         } catch (ClassCastException ex) {\n 254 |             // ignore and return 0 -- ClassCastException will be thrown if value is not comparable\n 255 |         }\n 256 |         return result;\n 257 |     }\n 258 | \n 259 |     /**\n 260 |      * Returns the number of values = v.\n 261 |      *\n 262 |      * @param v the value to lookup.\n 263 |      * @return the frequency of v.\n 264 |      */\n 265 |     public long getCount(int v) {\n 266 |         return getCount(Long.valueOf(v));\n 267 |     }\n 268 | \n 269 |     /**\n 270 |      * Returns the number of values = v.\n 271 |      *\n 272 |      * @param v the value to lookup.\n 273 |      * @return the frequency of v.\n 274 |      */\n 275 |     public long getCount(long v) {\n 276 |         return getCount(Long.valueOf(v));\n 277 |     }\n 278 | \n 279 |     /**\n 280 |      * Returns the number of values = v.\n 281 |      *\n 282 |      * @param v the value to lookup.\n 283 |      * @return the frequency of v.\n 284 |      */\n 285 |     public long getCount(char v) {\n 286 |         return getCount(Character.valueOf(v));\n 287 |     }\n 288 | \n 289 |     //-------------------------------------------------------------\n 290 | \n 291 |     /**\n 292 |       * Returns the percentage of values that are equal to v\n 293 |      * (as a proportion between 0 and 1).\n 294 |      * <p>\n 295 |      * Returns <code>Double.NaN</code> if no values have been added.</p>\n 296 |      *\n 297 |      * @param v the value to lookup\n 298 |      * @return the proportion of values equal to v\n 299 |      * @deprecated replaced by {@link #getPct(Comparable)} as of 2.0\n 300 |      */\n 301 |     @Deprecated\n 302 |     public double getPct(Object v) {\n 303 |         return getCumPct((Comparable<?>) v);\n 304 |     }\n 305 | \n 306 |     /**\n 307 |      * Returns the percentage of values that are equal to v\n 308 |      * (as a proportion between 0 and 1).\n 309 |      * <p>\n 310 |      * Returns <code>Double.NaN</code> if no values have been added.</p>\n 311 |      *\n 312 |      * @param v the value to lookup\n 313 |      * @return the proportion of values equal to v\n 314 |      */\n 315 |     public double getPct(Comparable<?> v) {\n 316 |         final long sumFreq = getSumFreq();\n 317 |         if (sumFreq == 0) {\n 318 |             return Double.NaN;\n 319 |         }\n 320 |         return (double) getCount(v) / (double) sumFreq;\n 321 |     }\n 322 | \n 323 |     /**\n 324 |      * Returns the percentage of values that are equal to v\n 325 |      * (as a proportion between 0 and 1).\n 326 |      *\n 327 |      * @param v the value to lookup\n 328 |      * @return the proportion of values equal to v\n 329 |      */\n 330 |     public double getPct(int v) {\n 331 |         return getPct(Long.valueOf(v));\n 332 |     }\n 333 | \n 334 |     /**\n 335 |      * Returns the percentage of values that are equal to v\n 336 |      * (as a proportion between 0 and 1).\n 337 |      *\n 338 |      * @param v the value to lookup\n 339 |      * @return the proportion of values equal to v\n 340 |      */"
+    },
+    {
+      "role": "assistant",
+      "content": "",
+      "tool_calls": [
+        {
+          "id": "call_po8KOprioz2sayMg1xshJwrI",
+          "type": "function",
+          "function": {
+            "name": "run_test",
+            "arguments": "{\"package_name\": \"org.apache.commons.math.stat\", \"test_class_name\": \"AgentGeneratedBRTTest\", \"test_method_name\": \"testReproduceBug\", \"java_source\": \"package org.apache.commons.math.stat;\\n\\nimport org.junit.Test;\\nimport static org.junit.Assert.*;\\n\\npublic class AgentGeneratedBRTTest {\\n\\n    @Test\\n    public void testReproduceBug() {\\n        Frequency f = new Frequency();\\n        // Add values: 1 occurs once, 2 occurs twice => total 3\\n        f.addValue(1);\\n        f.addValue(2);\\n        f.addValue(2);\\n\\n        // Correct percentage for value 1 is 1/3.\\n        // Buggy implementation of deprecated getPct(Object) delegates to getCumPct,\\n        // which returns cumulative percentage (<= v), yielding 1.0/3 + 2.0/3 = 1.0.\\n        double pct = f.getPct((Object) Integer.valueOf(1));\\n        assertEquals(\\\"Deprecated getPct(Object) should return non-cumulative percentage\\\", 1.0 / 3.0, pct, 1e-12);\\n    }\\n}\\n\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_po8KOprioz2sayMg1xshJwrI",
+      "content": "### Compilation Status: SUCCESS\n\n#### Compiler Output (verbatim):\n```\nRunning ant (compile)...................................................... OK\nRunning ant (compile.tests)................................................ OK\n```\n\n### Pre-Fix Execution Outcome: PASS\n\n### Diagnostic Coverage Signal (Enclosing Method on Pre-Fix Version)\n\n- Your test **entered** the enclosing method.\n- Lines executed inside enclosing method: [303]\n- Lines NOT executed inside enclosing method: []"
+    },
+    {
+      "role": "assistant",
+      "content": "",
+      "tool_calls": [
+        {
+          "id": "call_57e2kDXVXL4Vq10PvDnBU9U4",
+          "type": "function",
+          "function": {
+            "name": "run_test",
+            "arguments": "{\"package_name\": \"org.apache.commons.math.stat\", \"test_class_name\": \"AgentGeneratedBRTTest\", \"test_method_name\": \"testReproduceBug\", \"java_source\": \"package org.apache.commons.math.stat;\\n\\nimport org.junit.Test;\\nimport static org.junit.Assert.*;\\n\\npublic class AgentGeneratedBRTTest {\\n\\n    @Test\\n    public void testReproduceBug() {\\n        Frequency f = new Frequency();\\n        // Add values: 1 occurs once, 2 occurs twice => total 3\\n        f.addValue(1);\\n        f.addValue(2);\\n        f.addValue(2);\\n\\n        // For v=1, cumulative percentage (<=1) is 1/3, but percentage equal to 1 is also 1/3.\\n        // Use v=2 where cumulative percentage differs from exact percentage.\\n        // Exact pct(2) = 2/3, cumulative pct(2) = 1.\\n        double pct = f.getPct((Object) Integer.valueOf(2));\\n        assertEquals(\\\"Deprecated getPct(Object) should return non-cumulative percentage\\\", 2.0 / 3.0, pct, 1e-12);\\n    }\\n}\\n\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_57e2kDXVXL4Vq10PvDnBU9U4",
+      "content": "### Compilation Status: SUCCESS\n\n#### Compiler Output (verbatim):\n```\nRunning ant (compile)...................................................... OK\nRunning ant (compile.tests)................................................ OK\n```\n\n### Pre-Fix Execution Outcome: FAIL (ASSERTION_FAILURE)\n\n- **Exception / Assertion Type:** `junit.framework.AssertionFailedError`\n\n- **Message:** Deprecated getPct(Object) should return non-cumulative percentage expected:<0.6666666666666666> but was:<1.0>\n\n#### Stack Trace:\n```\njunit.framework.AssertionFailedError: Deprecated getPct(Object) should return non-cumulative percentage expected:<0.6666666666666666> but was:<1.0>\n\tat org.junit.Assert.fail(Assert.java:88)\n\tat org.junit.Assert.failNotEquals(Assert.java:743)\n\tat org.junit.Assert.assertEquals(Assert.java:494)\n\tat org.apache.commons.math.stat.AgentGeneratedBRTTest.testReproduceBug(AgentGeneratedBRTTest.java:20)\n\tat sun.reflect.NativeMethodAccessorImpl.invoke0(Native Method)\n\tat sun.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:62)\n\tat sun.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)\n\tat java.lang.reflect.Method.invoke(Method.java:498)\n\tat org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:47)\n\tat org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)\n\tat org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:44)\n\tat org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)\n\tat org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:271)\n\tat org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:70)\n\tat org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:50)\n\tat org.junit.runners.ParentRunner$3.run(ParentRunner.java:238)\n\tat org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:63)\n\tat org.junit.runners.ParentRunner.runChildren(ParentRunner.java:236)\n\tat org.junit.runners.ParentRunner.access$000(ParentRunner.java:53)\n\tat org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:229)\n\tat org.junit.runners.ParentRunner.run(ParentRunner.java:309)\n\tat org.apache.tools.ant.taskdefs.optional.junit.JUnit4TestMethodAdapter.run(JUnit4TestMethodAdapter.java:109)\n\tat org.apache.tools.ant.taskdefs.optional.junit.JUnitTestRunner.run(JUnitTestRunner.java:520)\n\tat org.apache.tools.ant.taskdefs.optional.junit.JUnitTask.executeInVM(JUnitTask.java:1484)\n\tat org.apache.tools.ant.taskdefs.optional.junit.JUnitTask.execute(JUnitTask.java:872)\n\tat org.apache.tools.ant.taskdefs.optional.junit.JUnitTask.executeOrQueue(JUnitTask.java:1972)\n\tat org.apache.tools.ant.taskdefs.optional.junit.JUnitTask.execute1(JUnitTask.java:824)\n\tat org.apache.tools.ant.taskdefs.optional.junit.JUnitTask.execute(JUnitTask.java:2277)\n\tat org.apache.tools.ant.UnknownElement.execute(UnknownElement.java:291)\n\tat sun.reflect.GeneratedMethodAccessor4.invoke(Unknown Source)\n\tat sun.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)\n\tat java.lang.reflect.Method.invoke(Method.java:498)\n\tat org.apache.tools.ant.dispatch.DispatchUtils.execute(DispatchUtils.java:106)\n\tat org.apache.tools.ant.Task.perform(Task.java:348)\n\tat org.apache.tools.ant.Target.execute(Target.java:392)\n\tat org.apache.tools.ant.Target.performTasks(Target.java:413)\n\tat org.apache.tools.ant.Project.executeSortedTargets(Project.java:1399)\n\tat org.apache.tools.ant.Project.executeTarget(Project.java:1368)\n\tat org.apache.tools.ant.helper.DefaultExecutor.executeTargets(DefaultExecutor.java:41)\n```\n\n### Diagnostic Coverage Signal (Enclosing Method on Pre-Fix Version)\n\n- Your test **entered** the enclosing method.\n- Lines executed inside enclosing method: [303]\n- Lines NOT executed inside enclosing method: []"
+    }
+  ],
+  "tool_call_log": [
+    {
+      "iteration": 1,
+      "tool": "get_context",
+      "args": {
+        "rel_path": "src/main/java/org/apache/commons/math/stat/Frequency.java",
+        "start_line": 250,
+        "end_line": 340
+      },
+      "output_len": 3230,
+      "output_preview": "// File: src/main/java/org/apache/commons/math/stat/Frequency.java (pre-fix lines 250-340 of 593)\n 250 |             if (count != null) {\n 251 |                 result = count.longValue();\n 252 |             }\n 253 |         } catch (ClassCastException ex) {\n 254 |             // ignore and return 0 -- ClassCastException will be thrown if value is not comparable\n 255 |         }\n 256 |         return result;\n 257 |     }\n 258 | \n 259 |     /**\n 260 |      * Returns the number of values = v.\n 261 |      *\n 262 |      * @param v the value to lookup.\n 263 |      * @return the frequency of v.\n 264 |      */\n 265 |     public long getCount(int v) {\n 266 |         return getCount(Long.valueOf(v));\n 267 |     }\n 268 | \n 269 |     /**\n 270 |      * Returns the number of values = v.\n 271 |      *\n 272 |      * @param v the value to lookup.\n 273 |      * @return the frequency of v.\n 274 |      */\n 275 |     public long getCount(long v) {\n 276 |         return getCount(Long.valueOf(v));\n 277 |     }\n 278 | \n 279 |     /**\n 280 |      * Returns the number of values = v.\n 281 |      *\n 282 |      * @param v the value to lookup.\n 283 |      * @return the frequency of v.\n 284 |      */\n 285 |     public long getCount(char v) {\n 286 |         return getCount(Character.valueOf(v));\n 287 |     }\n 288 | \n 289 |     //-------------------------------------------------------------\n 290 | \n 291 |     /**\n 292 |       * Returns the percentage of values that are equal to v\n 293 |      * (as a proportion between 0 and 1).\n 294 |      * <p>\n 295 |      * Returns <code>Double.NaN</code> if no values have been added.</p>\n 296 |      *\n 297 |      * @param v the value to lookup\n 298 |      * @return the proportion of values equal to v\n 299 |      * @deprecated replaced by {@link #getPct(Comparable)} as of 2.0\n 300 |      */\n 301 |     @Deprecated\n 302 |     public double getPct(Object v) {\n 303 |         return getCumPct((Comparable<?>) v);\n 304 |     }\n 305 | \n 306 |     /**\n 307 |      * Retur",
+      "output_full": "// File: src/main/java/org/apache/commons/math/stat/Frequency.java (pre-fix lines 250-340 of 593)\n 250 |             if (count != null) {\n 251 |                 result = count.longValue();\n 252 |             }\n 253 |         } catch (ClassCastException ex) {\n 254 |             // ignore and return 0 -- ClassCastException will be thrown if value is not comparable\n 255 |         }\n 256 |         return result;\n 257 |     }\n 258 | \n 259 |     /**\n 260 |      * Returns the number of values = v.\n 261 |      *\n 262 |      * @param v the value to lookup.\n 263 |      * @return the frequency of v.\n 264 |      */\n 265 |     public long getCount(int v) {\n 266 |         return getCount(Long.valueOf(v));\n 267 |     }\n 268 | \n 269 |     /**\n 270 |      * Returns the number of values = v.\n 271 |      *\n 272 |      * @param v the value to lookup.\n 273 |      * @return the frequency of v.\n 274 |      */\n 275 |     public long getCount(long v) {\n 276 |         return getCount(Long.valueOf(v));\n 277 |     }\n 278 | \n 279 |     /**\n 280 |      * Returns the number of values = v.\n 281 |      *\n 282 |      * @param v the value to lookup.\n 283 |      * @return the frequency of v.\n 284 |      */\n 285 |     public long getCount(char v) {\n 286 |         return getCount(Character.valueOf(v));\n 287 |     }\n 288 | \n 289 |     //-------------------------------------------------------------\n 290 | \n 291 |     /**\n 292 |       * Returns the percentage of values that are equal to v\n 293 |      * (as a proportion between 0 and 1).\n 294 |      * <p>\n 295 |      * Returns <code>Double.NaN</code> if no values have been added.</p>\n 296 |      *\n 297 |      * @param v the value to lookup\n 298 |      * @return the proportion of values equal to v\n 299 |      * @deprecated replaced by {@link #getPct(Comparable)} as of 2.0\n 300 |      */\n 301 |     @Deprecated\n 302 |     public double getPct(Object v) {\n 303 |         return getCumPct((Comparable<?>) v);\n 304 |     }\n 305 | \n 306 |     /**\n 307 |      * Returns the percentage of values that are equal to v\n 308 |      * (as a proportion between 0 and 1).\n 309 |      * <p>\n 310 |      * Returns <code>Double.NaN</code> if no values have been added.</p>\n 311 |      *\n 312 |      * @param v the value to lookup\n 313 |      * @return the proportion of values equal to v\n 314 |      */\n 315 |     public double getPct(Comparable<?> v) {\n 316 |         final long sumFreq = getSumFreq();\n 317 |         if (sumFreq == 0) {\n 318 |             return Double.NaN;\n 319 |         }\n 320 |         return (double) getCount(v) / (double) sumFreq;\n 321 |     }\n 322 | \n 323 |     /**\n 324 |      * Returns the percentage of values that are equal to v\n 325 |      * (as a proportion between 0 and 1).\n 326 |      *\n 327 |      * @param v the value to lookup\n 328 |      * @return the proportion of values equal to v\n 329 |      */\n 330 |     public double getPct(int v) {\n 331 |         return getPct(Long.valueOf(v));\n 332 |     }\n 333 | \n 334 |     /**\n 335 |      * Returns the percentage of values that are equal to v\n 336 |      * (as a proportion between 0 and 1).\n 337 |      *\n 338 |      * @param v the value to lookup\n 339 |      * @return the proportion of values equal to v\n 340 |      */"
+    },
+    {
+      "iteration": 2,
+      "tool": "run_test",
+      "args": {
+        "package_name": "org.apache.commons.math.stat",
+        "test_class_name": "AgentGeneratedBRTTest",
+        "test_method_name": "testReproduceBug",
+        "java_source_len": 757
+      },
+      "output_len": 482,
+      "output_preview": "### Compilation Status: SUCCESS\n\n#### Compiler Output (verbatim):\n```\nRunning ant (compile)...................................................... OK\nRunning ant (compile.tests)................................................ OK\n```\n\n### Pre-Fix Execution Outcome: PASS\n\n### Diagnostic Coverage Signal (Enclosing Method on Pre-Fix Version)\n\n- Your test **entered** the enclosing method.\n- Lines executed inside enclosing method: [303]\n- Lines NOT executed inside enclosing method: []",
+      "output_full": "### Compilation Status: SUCCESS\n\n#### Compiler Output (verbatim):\n```\nRunning ant (compile)...................................................... OK\nRunning ant (compile.tests)................................................ OK\n```\n\n### Pre-Fix Execution Outcome: PASS\n\n### Diagnostic Coverage Signal (Enclosing Method on Pre-Fix Version)\n\n- Your test **entered** the enclosing method.\n- Lines executed inside enclosing method: [303]\n- Lines NOT executed inside enclosing method: []"
+    },
+    {
+      "iteration": 3,
+      "tool": "run_test",
+      "args": {
+        "package_name": "org.apache.commons.math.stat",
+        "test_class_name": "AgentGeneratedBRTTest",
+        "test_method_name": "testReproduceBug",
+        "java_source_len": 764
+      },
+      "output_len": 3818,
+      "output_preview": "### Compilation Status: SUCCESS\n\n#### Compiler Output (verbatim):\n```\nRunning ant (compile)...................................................... OK\nRunning ant (compile.tests)................................................ OK\n```\n\n### Pre-Fix Execution Outcome: FAIL (ASSERTION_FAILURE)\n\n- **Exception / Assertion Type:** `junit.framework.AssertionFailedError`\n\n- **Message:** Deprecated getPct(Object) should return non-cumulative percentage expected:<0.6666666666666666> but was:<1.0>\n\n#### Stack Trace:\n```\njunit.framework.AssertionFailedError: Deprecated getPct(Object) should return non-cumulative percentage expected:<0.6666666666666666> but was:<1.0>\n\tat org.junit.Assert.fail(Assert.java:88)\n\tat org.junit.Assert.failNotEquals(Assert.java:743)\n\tat org.junit.Assert.assertEquals(Assert.java:494)\n\tat org.apache.commons.math.stat.AgentGeneratedBRTTest.testReproduceBug(AgentGeneratedBRTTest.java:20)\n\tat sun.reflect.NativeMethodAccessorImpl.invoke0(Native Method)\n\tat sun.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:62)\n\tat sun.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)\n\tat java.lang.reflect.Method.invoke(Method.java:498)\n\tat org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:47)\n\tat org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)\n\tat org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:44)\n\tat org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)\n\tat org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:271)\n\tat org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:70)\n\tat org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:50)\n\tat org.junit.runners.ParentRunner$3.run(ParentRunner.java:238)\n\tat org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:63)\n\tat org.junit.runners.ParentRunner.runChildren(ParentRunner.java:236)\n\tat org.junit",
+      "output_full": "### Compilation Status: SUCCESS\n\n#### Compiler Output (verbatim):\n```\nRunning ant (compile)...................................................... OK\nRunning ant (compile.tests)................................................ OK\n```\n\n### Pre-Fix Execution Outcome: FAIL (ASSERTION_FAILURE)\n\n- **Exception / Assertion Type:** `junit.framework.AssertionFailedError`\n\n- **Message:** Deprecated getPct(Object) should return non-cumulative percentage expected:<0.6666666666666666> but was:<1.0>\n\n#### Stack Trace:\n```\njunit.framework.AssertionFailedError: Deprecated getPct(Object) should return non-cumulative percentage expected:<0.6666666666666666> but was:<1.0>\n\tat org.junit.Assert.fail(Assert.java:88)\n\tat org.junit.Assert.failNotEquals(Assert.java:743)\n\tat org.junit.Assert.assertEquals(Assert.java:494)\n\tat org.apache.commons.math.stat.AgentGeneratedBRTTest.testReproduceBug(AgentGeneratedBRTTest.java:20)\n\tat sun.reflect.NativeMethodAccessorImpl.invoke0(Native Method)\n\tat sun.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:62)\n\tat sun.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)\n\tat java.lang.reflect.Method.invoke(Method.java:498)\n\tat org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:47)\n\tat org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)\n\tat org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:44)\n\tat org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)\n\tat org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:271)\n\tat org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:70)\n\tat org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:50)\n\tat org.junit.runners.ParentRunner$3.run(ParentRunner.java:238)\n\tat org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:63)\n\tat org.junit.runners.ParentRunner.runChildren(ParentRunner.java:236)\n\tat org.junit.runners.ParentRunner.access$000(ParentRunner.java:53)\n\tat org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:229)\n\tat org.junit.runners.ParentRunner.run(ParentRunner.java:309)\n\tat org.apache.tools.ant.taskdefs.optional.junit.JUnit4TestMethodAdapter.run(JUnit4TestMethodAdapter.java:109)\n\tat org.apache.tools.ant.taskdefs.optional.junit.JUnitTestRunner.run(JUnitTestRunner.java:520)\n\tat org.apache.tools.ant.taskdefs.optional.junit.JUnitTask.executeInVM(JUnitTask.java:1484)\n\tat org.apache.tools.ant.taskdefs.optional.junit.JUnitTask.execute(JUnitTask.java:872)\n\tat org.apache.tools.ant.taskdefs.optional.junit.JUnitTask.executeOrQueue(JUnitTask.java:1972)\n\tat org.apache.tools.ant.taskdefs.optional.junit.JUnitTask.execute1(JUnitTask.java:824)\n\tat org.apache.tools.ant.taskdefs.optional.junit.JUnitTask.execute(JUnitTask.java:2277)\n\tat org.apache.tools.ant.UnknownElement.execute(UnknownElement.java:291)\n\tat sun.reflect.GeneratedMethodAccessor4.invoke(Unknown Source)\n\tat sun.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)\n\tat java.lang.reflect.Method.invoke(Method.java:498)\n\tat org.apache.tools.ant.dispatch.DispatchUtils.execute(DispatchUtils.java:106)\n\tat org.apache.tools.ant.Task.perform(Task.java:348)\n\tat org.apache.tools.ant.Target.execute(Target.java:392)\n\tat org.apache.tools.ant.Target.performTasks(Target.java:413)\n\tat org.apache.tools.ant.Project.executeSortedTargets(Project.java:1399)\n\tat org.apache.tools.ant.Project.executeTarget(Project.java:1368)\n\tat org.apache.tools.ant.helper.DefaultExecutor.executeTargets(DefaultExecutor.java:41)\n```\n\n### Diagnostic Coverage Signal (Enclosing Method on Pre-Fix Version)\n\n- Your test **entered** the enclosing method.\n- Lines executed inside enclosing method: [303]\n- Lines NOT executed inside enclosing method: []"
+    }
+  ],
+  "model_name": "gpt-5.2",
+  "opaque_case_id": "CASE_DB4A9181",
+  "inline_enclosing_method": true,
+  "repeat_index": 1,
+  "config_snapshot": {
+    "provider": "openai",
+    "model": "gpt-5.2",
+    "temperature": 0.0,
+    "max_retries": 5,
+    "inline_enclosing_method": true
+  }
+}

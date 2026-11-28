@@ -1,23 +1,23 @@
 \begin{table}[t]
 \centering
 \small
-\caption{Master Experimental Summary: Raw Unified Diff (Control) vs. Normalized AST Edit Script (Treatment) across all dimensions ($N=65$ Defects4J Bugs, 130 Multi-Turn Trials).}
+\caption{Master Experimental Summary: Raw Unified Diff (Control) vs. Normalized AST Edit Script (Treatment) across all dimensions ($N=75$ Defects4J Bugs, 150 Multi-Turn Trials).}
 \label{tab:summary_master}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{llrrc}
 \toprule
 Evaluation Dimension & Metric / Scope & Raw Diff & AST Edit & Statistical Test / Counts \\
 \midrule
-\multirow{2}{*}{\textbf{RQ1: BRT Validity}} & \textbf{Strict Assertion-Only (Primary)}, $N=65$ & \textbf{32.3\%} (21/65) & 18.5\% (12/65) & McNemar $p = 0.0225$ \\
- & LIBRO Fail/Pass (Secondary), $N=65$ & \textbf{41.5\%} (27/65) & 24.6\% (16/65) & McNemar $p = 0.0127$ \\
+\multirow{2}{*}{\textbf{RQ1: BRT Validity}} & \textbf{Strict Assertion-Only (Primary)}, $N=75$ & 57.3\% (43/75) & \textbf{58.7\%} (44/75) & McNemar $p = 1.0000$ \\
+ & LIBRO Fail/Pass (Secondary), $N=75$ & 64.0\% (48/75) & \textbf{68.0\%} (51/75) & McNemar $p = 0.6636$ \\
 \midrule
-\multirow{4}{*}{\textbf{RQ2: Diagnostic Quality}} & Ochiai FDG (Strict Paired, $N=10$) & 0.5047 & 0.5039 & Wilcoxon $p = 0.6250$, counts 1/6/3 \\
- & DStar FDG (Strict Paired, $N=10$) & 0.4988 & 0.4982 & Wilcoxon $p = 0.6250$ ($\hat{A}_{12} = 0.490$) \\
- & Realized $\Delta$AP (Ochiai, $N=10$) & +0.0127 & +0.0627 & Wilcoxon $p = 1.0000$ ($\hat{A}_{12} = 0.550$) \\
- & \textbf{Expected Diagnosability $E[\text{FDG}]$ (Strict, $N=65$)} & \textbf{0.1654} & 0.0933 & Wilcoxon $p = 0.0148$ ($\hat{A}_{12} = 0.428$) \\
+\multirow{4}{*}{\textbf{RQ2: Diagnostic Quality}} & Ochiai FDG (Strict Paired, $N=33$) & 0.5150 & 0.5131 & Wilcoxon $p = 0.4990$, counts 3/26/4 \\
+ & DStar FDG (Strict Paired, $N=33$) & 0.5023 & 0.5003 & Wilcoxon $p = 0.3980$ ($\hat{A}_{12} = 0.494$) \\
+ & Realized $\Delta$AP (Ochiai, $N=33$) & +0.0350 & +0.0377 & Wilcoxon $p = 0.5930$ ($\hat{A}_{12} = 0.491$) \\
+ & \textbf{Expected Diagnosability $E[\text{FDG}]$ (Strict, $N=75$)} & \textbf{0.2955} & 0.2942 & Wilcoxon $p = 0.6819$ ($\hat{A}_{12} = 0.486$) \\
 \midrule
-\multirow{2}{*}{\textbf{RQ3: Efficiency \& Iterations}} & Mean Token Overhead / Bug & 26,027 & \textbf{22,505} & $-13.5\%$ for AST \\
- & Mean Iteration Attempts / Bug & 2.94 & 2.97 & 5-retry budget \\
+\multirow{2}{*}{\textbf{RQ3: Efficiency \& Iterations}} & Mean Token Overhead / Bug & \textbf{18,057} & 21,976 & $+21.7\%$ overhead for AST \\
+ & Mean Iteration Attempts / Bug & 2.09 & 2.21 & 5-retry budget \\
 \bottomrule
 \end{tabular}%
 }

@@ -14,8 +14,10 @@ flaky tests and classifies pre-fix failures from actual JUnit stack traces into:
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
+import signal
 import subprocess
 from dataclasses import dataclass, asdict, field
 from pathlib import Path
@@ -103,6 +105,84 @@ def classify_harness_prefix_failure(
     return "test_setup_error", exc_type, exc_msg
 
 
+_DEFAULT_SUBPROCESS_RUN = subprocess.run
+
+
+def _terminate_process_group(proc: Any) -> None:
+    """Terminate the spawned process and its process group on timeout."""
+    if os.name != "nt":
+        killpg = getattr(os, "killpg", None)
+        getpgid = getattr(os, "getpgid", None)
+        sigkill = getattr(signal, "SIGKILL", signal.SIGTERM)
+        if killpg is not None and getpgid is not None:
+            try:
+                killpg(getpgid(proc.pid), sigkill)
+                return
+            except (ProcessLookupError, PermissionError, OSError):
+                pass
+    try:
+        proc.kill()
+    except OSError:
+        pass
+
+
+def _run_d4j_subprocess(
+    cmd: List[str],
+    work_dir: Path,
+    timeout: int,
+    env: Dict[str, str],
+) -> Any:
+    """Run a Defects4J command with session isolation and process-group cleanup on timeout."""
+    # Preserve compatibility when tests monkeypatch `src.evaluation.oracle.subprocess.run`.
+    if (
+        subprocess.run is not _DEFAULT_SUBPROCESS_RUN
+        or getattr(subprocess.run, "__module__", "") != "subprocess"
+    ):
+        return subprocess.run(
+            cmd,
+            cwd=str(work_dir),
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=timeout,
+            env=env,
+            start_new_session=(os.name != "nt"),
+        )
+
+    proc = subprocess.Popen(
+        cmd,
+        cwd=str(work_dir),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        errors="replace",
+        env=env,
+        start_new_session=(os.name != "nt"),
+    )
+    try:
+        stdout, stderr = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        _terminate_process_group(proc)
+        try:
+            proc.communicate(timeout=5)
+        except Exception:
+            try:
+                proc.kill()
+                proc.wait(timeout=5)
+            except Exception:
+                pass
+        raise
+    except BaseException:
+        _terminate_process_group(proc)
+        try:
+            proc.wait(timeout=5)
+        except Exception:
+            pass
+        raise
+
+    return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
+
+
 def _inject_and_compile(
     base_checkout_dir: Path,
     work_dir: Path,
@@ -129,15 +209,16 @@ def _inject_and_compile(
     test_file.parent.mkdir(parents=True, exist_ok=True)
     test_file.write_text(java_source, encoding="utf-8")
 
-    comp = subprocess.run(
-        wrap_d4j_cmd([d4j_bin, "compile"], is_chart=is_chart),
-        cwd=str(work_dir),
-        capture_output=True,
-        text=True,
-        errors="replace",
-        timeout=compile_timeout,
-        env=get_d4j_env(),
-    )
+    try:
+        comp = _run_d4j_subprocess(
+            wrap_d4j_cmd([d4j_bin, "compile"], is_chart=is_chart),
+            work_dir=work_dir,
+            timeout=compile_timeout,
+            env=get_d4j_env(),
+        )
+    except subprocess.TimeoutExpired:
+        return False, f"Compilation timed out after {compile_timeout}s"
+
     if comp.returncode != 0:
         return False, (comp.stdout + "\n" + comp.stderr)[:1000]
     return True, ""
@@ -157,12 +238,9 @@ def _run_test_once(
         failing_log_path.unlink()
 
     try:
-        proc = subprocess.run(
+        proc = _run_d4j_subprocess(
             wrap_d4j_cmd([d4j_bin, "test", "-t", fqn_test], is_chart=is_chart),
-            cwd=str(work_dir),
-            capture_output=True,
-            text=True,
-            errors="replace",
+            work_dir=work_dir,
             timeout=test_timeout,
             env=get_d4j_env(),
         )

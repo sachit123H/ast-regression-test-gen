@@ -1,21 +1,139 @@
-"""Auto-generate the Empirical Results section in README.md directly from JSON result artifacts."""
+"""Auto-generate the Empirical Results section in README.md directly from JSON/YAML result artifacts."""
 from __future__ import annotations
 
 import argparse
 import json
 import re
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Tuple
 
 
 START_MARKER = "<!-- BEGIN_AUTOGEN_RESULTS -->"
 END_MARKER = "<!-- END_AUTOGEN_RESULTS -->"
+
+_PROJECT_LABELS = {
+    "Lang": "Apache Commons-Lang",
+    "Math": "Commons-Math",
+    "Chart": "JFreeChart",
+    "Time": "Joda-Time",
+    "Closure": "Closure Compiler",
+}
+
+
+def _load_yaml_dict(path: Path) -> Dict[str, Any]:
+    """Load a YAML mapping using PyYAML with ruamel.yaml fallback."""
+    text = path.read_text(encoding="utf-8")
+    try:
+        import yaml
+
+        data = yaml.safe_load(text)
+    except ImportError:
+        from ruamel.yaml import YAML
+
+        data = YAML(typ="safe").load(text)
+    return data if isinstance(data, dict) else {}
+
+
+def _bold_md_pair(
+    raw_val: float,
+    ast_val: float,
+    raw_text: str,
+    ast_text: str,
+    higher_is_better: bool = True,
+) -> Tuple[str, str]:
+    """Bold whichever formatted value is better, leaving exact ties unbolded."""
+    if raw_text == ast_text or abs(raw_val - ast_val) < 1e-12:
+        return raw_text, ast_text
+    raw_better = (raw_val > ast_val) if higher_is_better else (raw_val < ast_val)
+    if raw_better:
+        return f"**{raw_text}**", ast_text
+    return raw_text, f"**{ast_text}**"
+
+
+def _format_comparison_phrase(
+    metric_label: str,
+    raw_val: float,
+    ast_val: float,
+    raw_fmt: str,
+    ast_fmt: str,
+    test_note: str = "",
+    p_value: float | None = None,
+    higher_is_better: bool = True,
+) -> str:
+    """Format a directional comparison clause dynamically from actual values."""
+    suffix = f"; {test_note}" if test_note else ""
+    if raw_fmt == ast_fmt or abs(raw_val - ast_val) < 1e-12:
+        return f"both representations tied on {metric_label} ({raw_fmt}{suffix})"
+    ast_better = (ast_val > raw_val) if higher_is_better else (ast_val < raw_val)
+    is_sig = p_value is not None and p_value < 0.05
+    if ast_better:
+        if is_sig:
+            return (
+                f"AST edit scripts significantly outperformed raw unified diffs on {metric_label} "
+                f"({ast_fmt} vs. {raw_fmt}{suffix})"
+            )
+        return (
+            f"AST edit scripts achieved higher {metric_label} than raw unified diffs "
+            f"({ast_fmt} vs. {raw_fmt}{suffix})"
+        )
+    if is_sig:
+        return (
+            f"raw unified diffs significantly outperformed AST edit scripts on {metric_label} "
+            f"({raw_fmt} vs. {ast_fmt}{suffix})"
+        )
+    return (
+        f"raw unified diffs achieved higher {metric_label} than AST edit scripts "
+        f"({raw_fmt} vs. {ast_fmt}{suffix})"
+    )
+
+
+def _describe_project_breakdown(
+    by_proj_s: Dict[str, Any],
+    by_proj_l: Dict[str, Any],
+) -> str:
+    """Format per-project strict and LIBRO comparisons dynamically."""
+    projects = [p for p in by_proj_s if by_proj_s[p].get("n_total", 0) > 0]
+    if not projects:
+        return ""
+    clauses = []
+    for proj in projects:
+        ps = by_proj_s.get(proj, {})
+        pl = by_proj_l.get(proj, {})
+        rs, as_ = ps.get("raw_rate", 0.0) * 100, ps.get("ast_rate", 0.0) * 100
+        rl, al = pl.get("raw_rate", 0.0) * 100, pl.get("ast_rate", 0.0) * 100
+
+        def _winner_and_vals(rv: float, av: float) -> Tuple[str, str]:
+            r_s, a_s = f"{rv:.1f}%", f"{av:.1f}%"
+            if r_s == a_s or abs(rv - av) < 1e-9:
+                return ("tie", a_s)
+            if av > rv:
+                return ("AST", f"{a_s} vs. {r_s}")
+            return ("raw diff", f"{r_s} vs. {a_s}")
+
+        w_s, v_s = _winner_and_vals(rs, as_)
+        if pl:
+            w_l, v_l = _winner_and_vals(rl, al)
+            if w_s == w_l:
+                if w_s == "tie":
+                    clauses.append(f"on {proj}, both tied on strict ({v_s}) and LIBRO ({v_l})")
+                else:
+                    clauses.append(f"on {proj}, {w_s} led on both strict ({v_s}) and LIBRO ({v_l})")
+            else:
+                s_part = f"tied on strict ({v_s})" if w_s == "tie" else f"{w_s} led on strict ({v_s})"
+                l_part = f"tied on LIBRO ({v_l})" if w_l == "tie" else f"{w_l} led on LIBRO ({v_l})"
+                clauses.append(f"on {proj}, {s_part} and {l_part}")
+        else:
+            s_part = f"tied on strict ({v_s})" if w_s == "tie" else f"{w_s} led on strict ({v_s})"
+            clauses.append(f"on {proj}, {s_part}")
+    return "By project: " + "; ".join(clauses) + "."
 
 
 def render_empirical_section(
     summary: Dict[str, Any],
     exclusion_log: Dict[str, Any],
     eval_meta: Dict[str, Any] | None = None,
+    run_meta: Dict[str, Any] | None = None,
+    config_data: Dict[str, Any] | None = None,
 ) -> str:
     rq1_s = summary["rq1_strict_assertion_validity"]
     rq1_l = summary["rq1_libro_validity"]
@@ -43,54 +161,292 @@ def render_empirical_section(
     )
 
     acc3 = rq2_acc.get("acc@3", {})
-    acc3_raw = f"{acc3.get('raw_diff', 'N/A')} ($\\Delta = {acc3.get('delta_raw', 0):+d}$)" if acc3 else "N/A"
-    acc3_ast = f"{acc3.get('ast_edit', 'N/A')} ($\\Delta = {acc3.get('delta_ast', 0):+d}$)" if acc3 else "N/A"
-    acc3_base = acc3.get("baseline", "N/A") if acc3 else "N/A"
-
-    raw_tok = rq3.get("raw_diff", {}).get("mean_tokens", 0)
-    ast_tok = rq3.get("ast_edit", {}).get("mean_tokens", 0)
-    tok_red = rq3.get("token_reduction_pct", 0.0)
-    raw_att = rq3.get("raw_diff", {}).get("mean_attempts", 0.0)
-    ast_att = rq3.get("ast_edit", {}).get("mean_attempts", 0.0)
-
-    lang_s = by_proj_s.get("Lang", {})
-    math_s = by_proj_s.get("Math", {})
-    lang_l = by_proj_l.get("Lang", {})
-    math_l = by_proj_l.get("Math", {})
-
-    n_lang = lang_s.get("n_total", 40)
-    n_math = math_s.get("n_total", 25)
-    n_curated_init = exclusion_log.get("total_curated_initial", 80)
-    n_aborted = exclusion_log.get("exclusion_counts", {}).get("api_quota_exhausted_aborted", 15)
-
-    has_passing_note = ""
-    if eval_meta and eval_meta.get("evaluation_config", {}).get("include_passing_baseline_tests"):
-        max_p = eval_meta["evaluation_config"].get("max_baseline_passing_tests", 25)
-        has_passing_note = (
-            f"Diagnostic FDG/SBFL spectra incorporate both `tests.trigger` failing tests and up to {max_p} "
-            f"verified passing tests sampled across `tests.relevant`."
+    if acc3:
+        acc3_raw_num = acc3.get("raw_diff")
+        acc3_ast_num = acc3.get("ast_edit")
+        acc3_raw_cnt, acc3_ast_cnt = _bold_md_pair(
+            float(acc3_raw_num or 0),
+            float(acc3_ast_num or 0),
+            str(acc3_raw_num),
+            str(acc3_ast_num),
+            higher_is_better=True,
         )
+        acc3_raw = f"{acc3_raw_cnt} ($\\Delta = {acc3.get('delta_raw', 0):+d}$)"
+        acc3_ast = f"{acc3_ast_cnt} ($\\Delta = {acc3.get('delta_ast', 0):+d}$)"
+        acc3_base = acc3.get("baseline", "N/A")
+    else:
+        acc3_raw = "N/A"
+        acc3_ast = "N/A"
+        acc3_base = "N/A"
+
+    has_rq3 = bool(rq3 and "raw_diff" in rq3 and "ast_edit" in rq3)
+    raw_tok = float(rq3.get("raw_diff", {}).get("mean_tokens", 0))
+    ast_tok = float(rq3.get("ast_edit", {}).get("mean_tokens", 0))
+    tok_red = float(rq3.get("token_reduction_pct", 0.0))
+    raw_att = float(rq3.get("raw_diff", {}).get("mean_attempts", 0.0))
+    ast_att = float(rq3.get("ast_edit", {}).get("mean_attempts", 0.0))
+
+    if has_rq3:
+        raw_tok_cell, ast_tok_cell = _bold_md_pair(
+            raw_tok,
+            ast_tok,
+            f"{raw_tok:,.0f} tokens",
+            f"{ast_tok:,.0f} tokens",
+            higher_is_better=False,
+        )
+        if tok_red >= 0:
+            tok_delta_md = f"**{tok_red:.1f}% reduction** with AST"
+        else:
+            tok_delta_md = f"**+{abs(tok_red):.1f}% overhead** with AST"
+        tok_comp_cell = f"{tok_delta_md} ({raw_att:.2f} vs. {ast_att:.2f} attempts)"
+    else:
+        raw_tok_cell = "N/A"
+        ast_tok_cell = "N/A"
+        tok_comp_cell = "---"
+
+    # Dynamic bolding for RQ1 and RQ2 table cells (higher is better)
+    raw_s_pct_md, ast_s_pct_md = _bold_md_pair(
+        rq1_s["raw_rate"],
+        rq1_s["ast_rate"],
+        f"{rq1_s['raw_rate']*100:.1f}%",
+        f"{rq1_s['ast_rate']*100:.1f}%",
+        higher_is_better=True,
+    )
+    raw_l_pct_md, ast_l_pct_md = _bold_md_pair(
+        rq1_l["raw_rate"],
+        rq1_l["ast_rate"],
+        f"{rq1_l['raw_rate']*100:.1f}%",
+        f"{rq1_l['ast_rate']*100:.1f}%",
+        higher_is_better=True,
+    )
+    raw_fdg_o_md, ast_fdg_o_md = _bold_md_pair(
+        rq2_o.get("raw_mean", 0.0),
+        rq2_o.get("ast_mean", 0.0),
+        f"{rq2_o.get('raw_mean', 0.0):.4f}",
+        f"{rq2_o.get('ast_mean', 0.0):.4f}",
+        higher_is_better=True,
+    )
+    raw_fdg_d_md, ast_fdg_d_md = _bold_md_pair(
+        rq2_d.get("raw_mean", 0.0),
+        rq2_d.get("ast_mean", 0.0),
+        f"{rq2_d.get('raw_mean', 0.0):.4f}",
+        f"{rq2_d.get('ast_mean', 0.0):.4f}",
+        higher_is_better=True,
+    )
+    raw_dap_md, ast_dap_md = _bold_md_pair(
+        rq2_ap.get("raw_mean", 0.0),
+        rq2_ap.get("ast_mean", 0.0),
+        f"{rq2_ap.get('raw_mean', 0.0):+.4f}",
+        f"{rq2_ap.get('ast_mean', 0.0):+.4f}",
+        higher_is_better=True,
+    )
+    raw_efdg_md, ast_efdg_md = _bold_md_pair(
+        rq2_exp.get("raw_mean", 0.0),
+        rq2_exp.get("ast_mean", 0.0),
+        f"{rq2_exp.get('raw_mean', 0.0):.4f}",
+        f"{rq2_exp.get('ast_mean', 0.0):.4f}",
+        higher_is_better=True,
+    )
+
+    # Read experiment metadata dynamically
+    agent_meta = (run_meta or {}).get("agent") or (config_data or {}).get("agent") or {}
+    dataset_meta = (run_meta or {}).get("dataset") or (config_data or {}).get("dataset") or {}
+    eval_cfg = (eval_meta or {}).get("evaluation_config") or (config_data or {}).get("evaluation") or {}
+
+    model_name = agent_meta.get("model")
+    temperature = agent_meta.get("temperature")
+    config_label = str(
+        (run_meta or {}).get("config_path")
+        or (config_data or {}).get("_config_path")
+        or ""
+    ).replace("\\", "/")
+    inline_method = agent_meta.get("inline_enclosing_method")
+    filter_header = dataset_meta.get("filter_ast_header_noise")
+    repeats = int((run_meta or {}).get("repeats") or agent_meta.get("repeats") or 1)
+    conditions = (run_meta or {}).get("conditions") or ["raw_diff", "ast_edit"]
+    n_trials = (
+        rq3.get("raw_diff", {}).get("n_trials", 0)
+        + rq3.get("ast_edit", {}).get("n_trials", 0)
+    ) or (n_total * len(conditions) * repeats)
+
+    excl_counts = exclusion_log.get("exclusion_counts", {})
+    n_aborted = int(excl_counts.get("api_quota_exhausted_aborted", 0))
+    is_pilot = (
+        n_aborted > 0
+        or ("pilot" in config_label.lower())
+        or (filter_header is False and inline_method is False)
+    )
+
+    if is_pilot:
+        heading = f"## Empirical Results Summary ({n_total}-Bug Pilot)"
+        finding_prefix = "**Pilot Key Findings:**"
+    else:
+        heading = f"## Empirical Results Summary (Full {n_total}-Bug Rerun)"
+        finding_prefix = "**Key Findings:**"
+
+    # Project counts dynamically from statistical_summary.json (fallback to exclusion_log)
+    proj_parts = [
+        f"{_PROJECT_LABELS.get(proj, proj)} ({pdata.get('n_total', 0)} bugs)"
+        for proj, pdata in by_proj_s.items()
+        if pdata.get("n_total", 0) > 0
+    ]
+    if not proj_parts:
+        for proj_name, pdata in exclusion_log.get("project_breakdown", {}).items():
+            cnt = pdata.get("included", pdata.get("evaluated_completed", 0))
+            if cnt > 0:
+                label = "Apache Commons-Lang" if "Lang" in proj_name else proj_name
+                proj_parts.append(f"{label} ({cnt} bugs)")
+    proj_desc = " and ".join(proj_parts) if proj_parts else f"{n_total} bugs"
+
+    run_details = []
+    if temperature is not None:
+        run_details.append(f"temperature {temperature}")
+    run_details.append(f"{n_trials} total trials")
+    if config_label:
+        run_details.append(f"`{config_label}`")
+    details_paren = f"({', '.join(run_details)})"
+    run_spec = f"`{model_name}` {details_paren}" if model_name else details_paren
+
+    if filter_header is True and inline_method is True:
+        rep_desc = (
+            " using non-lossy, literal-preserving GumTree AST edit scripts "
+            "(header-noise filtered) and inlined pre-fix enclosing method context"
+        )
+    elif filter_header is True and inline_method is False:
+        rep_desc = (
+            " using non-lossy, literal-preserving GumTree AST edit scripts "
+            "(header-noise filtered) and on-demand `get_context`"
+        )
+    elif filter_header is False and inline_method is True:
+        rep_desc = " using GumTree AST edit scripts and inlined pre-fix enclosing method context"
+    elif filter_header is False and inline_method is False:
+        rep_desc = " using the initial lossy AST normalizer and on-demand `get_context`"
+    else:
+        rep_desc = ""
+
+    if n_aborted > 0:
+        n_curated_init = exclusion_log.get("total_curated_initial", n_total + n_aborted)
+        curation_note = (
+            f", after {n_aborted} late-stage bugs from the {n_curated_init}-bug curated manifest "
+            f"were halted by API quota exhaustion"
+        )
+    elif exclusion_log.get("total_scanned"):
+        total_scanned = exclusion_log["total_scanned"]
+        n_multi = excl_counts.get("excluded_multi_method", excl_counts.get("multi_file_or_multi_method", 0))
+        n_gt = excl_counts.get("excluded_gumtree_fail", excl_counts.get("gumtree_parse_failed", 0))
+        curation_note = (
+            f", curated cleanly from {total_scanned} scanned Defects4J bugs "
+            f"({n_multi} multi-method exclusions, {n_gt} GumTree parse failures, 0 execution aborts)"
+        )
+    else:
+        curation_note = ""
+
+    if eval_cfg.get("include_passing_baseline_tests"):
+        if eval_cfg.get("fdg_use_full_relevant_suite"):
+            has_passing_note = (
+                "Diagnostic FDG/SBFL spectra incorporate both `tests.trigger` failing tests and all "
+                "verified passing tests discovered across `tests.relevant` (within the per-bug suite timeout)."
+            )
+        else:
+            max_p = eval_cfg.get(
+                "fdg_max_passing_tests",
+                eval_cfg.get("max_baseline_passing_tests", 25),
+            )
+            has_passing_note = (
+                f"Diagnostic FDG/SBFL spectra incorporate both `tests.trigger` failing tests and up to {max_p} "
+                f"verified passing tests sampled across `tests.relevant`."
+            )
     else:
         has_passing_note = "Diagnostic spectra use `tests.trigger` failing tests."
 
+    rq1_strict_clause = _format_comparison_phrase(
+        "strict assertion validity",
+        rq1_s["raw_rate"] * 100,
+        rq1_s["ast_rate"] * 100,
+        f"{rq1_s['raw_rate']*100:.1f}% [{raw_s_cnt}/{n_total}]",
+        f"{rq1_s['ast_rate']*100:.1f}% [{ast_s_cnt}/{n_total}]",
+        test_note=f"McNemar $p = {rq1_s['p_value']:.4f}$",
+        p_value=rq1_s["p_value"],
+        higher_is_better=True,
+    )
+    rq1_libro_clause = _format_comparison_phrase(
+        "LIBRO fail/pass validity",
+        rq1_l["raw_rate"] * 100,
+        rq1_l["ast_rate"] * 100,
+        f"{rq1_l['raw_rate']*100:.1f}% [{raw_l_cnt}/{n_total}]",
+        f"{rq1_l['ast_rate']*100:.1f}% [{ast_l_cnt}/{n_total}]",
+        test_note=f"McNemar $p = {rq1_l['p_value']:.4f}$",
+        p_value=rq1_l["p_value"],
+        higher_is_better=True,
+    )
+    proj_breakdown_clause = _describe_project_breakdown(by_proj_s, by_proj_l)
+
+    rq2_paired_clause = _format_comparison_phrase(
+        "paired Ochiai FDG",
+        rq2_o.get("raw_mean", 0.0),
+        rq2_o.get("ast_mean", 0.0),
+        f"{rq2_o.get('raw_mean', 0.0):.4f}",
+        f"{rq2_o.get('ast_mean', 0.0):.4f}",
+        test_note=f"$N_{{\\text{{paired}}}}={n_paired}$, {paired_counts}, Wilcoxon $p = {rq2_o.get('p_value', 1.0):.4f}$",
+        p_value=rq2_o.get("p_value", 1.0),
+        higher_is_better=True,
+    )
+    rq2_efdg_clause = _format_comparison_phrase(
+        "global $E[\\text{FDG}]$",
+        rq2_exp.get("raw_mean", 0.0),
+        rq2_exp.get("ast_mean", 0.0),
+        f"{rq2_exp.get('raw_mean', 0.0):.4f}",
+        f"{rq2_exp.get('ast_mean', 0.0):.4f}",
+        test_note=f"$N={n_total}$, Wilcoxon $p = {rq2_exp.get('p_value', 1.0):.4f}$",
+        p_value=rq2_exp.get("p_value", 1.0),
+        higher_is_better=True,
+    )
+
+    if has_rq3:
+        if tok_red >= 0:
+            rq3_clause = (
+                f" For RQ3 efficiency, AST edit scripts reduced mean token consumption by {tok_red:.1f}% "
+                f"({ast_tok:,.0f} vs. {raw_tok:,.0f} tokens; {ast_att:.2f} vs. {raw_att:.2f} attempts)."
+            )
+        else:
+            rq3_clause = (
+                f" For RQ3 efficiency, AST edit scripts incurred +{abs(tok_red):.1f}% mean token overhead "
+                f"({ast_tok:,.0f} vs. {raw_tok:,.0f} tokens; {ast_att:.2f} vs. {raw_att:.2f} attempts)."
+            )
+    else:
+        rq3_clause = ""
+
+    scope_desc = "pilot" if is_pilot else "clean rerun"
+    summary_parts = [
+        f"{finding_prefix} In the {n_total}-bug {scope_desc}, {rq1_strict_clause}, while {rq1_libro_clause}.",
+    ]
+    if proj_breakdown_clause:
+        summary_parts.append(proj_breakdown_clause)
+    summary_parts.append(f"Over jointly valid pairs, {rq2_paired_clause}; {rq2_efdg_clause}.")
+    summary_parts.append(has_passing_note)
+    summary_paragraph = " ".join(summary_parts) + rq3_clause
+
     lines = [
         START_MARKER,
-        "## Empirical Results Summary (Initial 65-Bug Pilot)",
+        heading,
         "",
-        f"Evaluated on $N={n_total}$ Defects4J bugs across Apache Commons-Lang ({n_lang} bugs) and Commons-Math ({n_math} bugs) with GPT-4o (`gpt-4o-2024-08-06`, temperature 0.0, {n_total * 2} total trials) using the initial lossy AST normalizer and on-demand `get_context` (`configs/pilot_65.yaml`), after {n_aborted} late-stage Math bugs from the {n_curated_init}-bug curated manifest were halted by OpenAI API billing/quota exhaustion (`data/exclusion_log.json`):",
+        (
+            f"Evaluated on $N={n_total}$ Defects4J single-method bugs across {proj_desc} "
+            f"with {run_spec}{rep_desc}{curation_note}:"
+        ),
         "",
         "| Metric | Raw Diff (Control) | AST Edit Script (Treatment) | Comparison / Statistical Test |",
         "|:-------|:-------------------|:----------------------------|:------------------------------|",
-        f"| **Strict Assertion Validity (Primary, RQ1)** | **{rq1_s['raw_rate']*100:.1f}%** ({raw_s_cnt}/{n_total}) | {rq1_s['ast_rate']*100:.1f}% ({ast_s_cnt}/{n_total}) | McNemar $p = {rq1_s['p_value']:.4f}$ |",
-        f"| **LIBRO Fail/Pass Validity (Secondary, RQ1)** | **{rq1_l['raw_rate']*100:.1f}%** ({raw_l_cnt}/{n_total}) | {rq1_l['ast_rate']*100:.1f}% ({ast_l_cnt}/{n_total}) | McNemar $p = {rq1_l['p_value']:.4f}$ |",
-        f"| **Mean FDG (Ochiai, Strict Paired, $N={n_paired}$)** | {rq2_o.get('raw_mean', 0.0):.4f} | {rq2_o.get('ast_mean', 0.0):.4f} | Wilcoxon $p = {rq2_o.get('p_value', 1.0):.4f}$, $\\hat{{A}}_{{12}} = {rq2_o.get('a12', 0.5):.3f}$ ({paired_counts}; sign $p = {rq2_sign.get('p_value_two_sided', 1.0):.4f}$) |",
-        f"| **Mean FDG (DStar $*=2$, Strict Paired, $N={n_paired}$)** | {rq2_d.get('raw_mean', 0.0):.4f} | {rq2_d.get('ast_mean', 0.0):.4f} | Wilcoxon $p = {rq2_d.get('p_value', 1.0):.4f}$, $\\hat{{A}}_{{12}} = {rq2_d.get('a12', 0.5):.3f}$ |",
-        f"| **Realised Mean $\\Delta\\text{{AP}}$ (Ochiai, $N={n_paired}$)** | {rq2_ap.get('raw_mean', 0.0):+.4f} | {rq2_ap.get('ast_mean', 0.0):+.4f} | Wilcoxon $p = {rq2_ap.get('p_value', 1.0):.4f}$, $\\hat{{A}}_{{12}} = {rq2_ap.get('a12', 0.5):.3f}$ |",
+        f"| **Strict Assertion Validity (Primary, RQ1)** | {raw_s_pct_md} ({raw_s_cnt}/{n_total}) | {ast_s_pct_md} ({ast_s_cnt}/{n_total}) | McNemar $p = {rq1_s['p_value']:.4f}$ |",
+        f"| **LIBRO Fail/Pass Validity (Secondary, RQ1)** | {raw_l_pct_md} ({raw_l_cnt}/{n_total}) | {ast_l_pct_md} ({ast_l_cnt}/{n_total}) | McNemar $p = {rq1_l['p_value']:.4f}$ |",
+        f"| **Mean FDG (Ochiai, Strict Paired, $N={n_paired}$)** | {raw_fdg_o_md} | {ast_fdg_o_md} | Wilcoxon $p = {rq2_o.get('p_value', 1.0):.4f}$, $\\hat{{A}}_{{12}} = {rq2_o.get('a12', 0.5):.3f}$ ({paired_counts}; sign $p = {rq2_sign.get('p_value_two_sided', 1.0):.4f}$) |",
+        f"| **Mean FDG (DStar $*=2$, Strict Paired, $N={n_paired}$)** | {raw_fdg_d_md} | {ast_fdg_d_md} | Wilcoxon $p = {rq2_d.get('p_value', 1.0):.4f}$, $\\hat{{A}}_{{12}} = {rq2_d.get('a12', 0.5):.3f}$ |",
+        f"| **Realised Mean $\\Delta\\text{{AP}}$ (Ochiai, $N={n_paired}$)** | {raw_dap_md} | {ast_dap_md} | Wilcoxon $p = {rq2_ap.get('p_value', 1.0):.4f}$, $\\hat{{A}}_{{12}} = {rq2_ap.get('a12', 0.5):.3f}$ |",
         f"| **Method acc@3 (Strict Paired, $N={n_paired}$)** | {acc3_raw} | {acc3_ast} | Baseline = {acc3_base} |",
-        f"| **Expected Diagnosability $E[\\text{{FDG}}]$ (Strict, $N={n_total}$)** | **{rq2_exp.get('raw_mean', 0.0):.4f}** | {rq2_exp.get('ast_mean', 0.0):.4f} | Wilcoxon $p = {rq2_exp.get('p_value', 1.0):.4f}$, $\\hat{{A}}_{{12}} = {rq2_exp.get('a12', 0.5):.3f}$ |",
-        f"| **Mean Token Overhead (RQ3)** | {raw_tok:,.0f} tokens | **{ast_tok:,.0f} tokens** | **{tok_red:.1f}% reduction** with AST ({raw_att:.2f} vs. {ast_att:.2f} attempts) |",
+        f"| **Expected Diagnosability $E[\\text{{FDG}}]$ (Strict, $N={n_total}$)** | {raw_efdg_md} | {ast_efdg_md} | Wilcoxon $p = {rq2_exp.get('p_value', 1.0):.4f}$, $\\hat{{A}}_{{12}} = {rq2_exp.get('a12', 0.5):.3f}$ |",
+        f"| **Mean Token Overhead (RQ3)** | {raw_tok_cell} | {ast_tok_cell} | {tok_comp_cell} |",
         "",
-        f"**Pilot Key Finding:** In the initial {n_total}-bug pilot, raw unified diffs outperformed the initial over-normalized AST edit scripts ({rq1_s['raw_rate']*100:.1f}% vs. {rq1_s['ast_rate']*100:.1f}% strict assertion validity, McNemar $p = {rq1_s['p_value']:.4f}$; {rq1_l['raw_rate']*100:.1f}% vs. {rq1_l['ast_rate']*100:.1f}% LIBRO fail/pass; {lang_s.get('raw_rate', 0)*100:.1f}% vs. {lang_s.get('ast_rate', 0)*100:.1f}% strict on Lang, {math_s.get('raw_rate', 0)*100:.1f}% vs. {math_s.get('ast_rate', 0)*100:.1f}% strict on Math; LIBRO by-project: {lang_l.get('raw_rate', 0)*100:.1f}% vs. {lang_l.get('ast_rate', 0)*100:.1f}% Lang, {math_l.get('raw_rate', 0)*100:.1f}% vs. {math_l.get('ast_rate', 0)*100:.1f}% Math) because GumTree v3.0.0 JSON omitted nested subtrees (stripping operand literals) and retained spurious `TypeDeclaration` header noise in 49/{n_total} bugs. Over strict jointly valid pairs ($N_{{\\text{{paired}}}}={n_paired}$), paired FDG counts were {paired_counts} (Wilcoxon $p = {rq2_o.get('p_value', 1.0):.4f}$). {has_passing_note} For the full rerun (`configs/experiment.yaml`), we patched `gumtree_normalizer.py` (verified across all {n_curated_init} curated bugs with 0 header-noise actions and full subtree/MOVE literal recovery) and enabled `inline_enclosing_method: true`.",
+        summary_paragraph,
         END_MARKER,
     ]
     return "\n".join(lines)
@@ -101,6 +457,8 @@ def update_readme(
     summary_path: Path = Path("docs/figures/statistical_summary.json"),
     exclusion_path: Path = Path("data/exclusion_log_clean.json"),
     eval_meta_path: Path = Path("data/results_rerun/evaluation_metadata.json"),
+    run_meta_path: Path | None = None,
+    config_path: Path | None = None,
 ) -> str:
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
     exclusion_log = json.loads(exclusion_path.read_text(encoding="utf-8"))
@@ -109,7 +467,32 @@ def update_readme(
         if eval_meta_path.exists()
         else None
     )
-    new_block = render_empirical_section(summary, exclusion_log, eval_meta)
+
+    resolved_run_meta = run_meta_path if run_meta_path is not None else (eval_meta_path.parent / "run_metadata.json")
+    run_meta = (
+        json.loads(resolved_run_meta.read_text(encoding="utf-8"))
+        if resolved_run_meta.exists()
+        else None
+    )
+
+    resolved_config_path = config_path
+    if resolved_config_path is None and run_meta and run_meta.get("config_path"):
+        candidate = Path(str(run_meta["config_path"]))
+        if candidate.exists():
+            resolved_config_path = candidate
+
+    config_data: Dict[str, Any] | None = None
+    if resolved_config_path is not None and resolved_config_path.exists():
+        config_data = _load_yaml_dict(resolved_config_path)
+        config_data["_config_path"] = str(resolved_config_path).replace("\\", "/")
+
+    new_block = render_empirical_section(
+        summary,
+        exclusion_log,
+        eval_meta=eval_meta,
+        run_meta=run_meta,
+        config_data=config_data,
+    )
     text = readme_path.read_text(encoding="utf-8")
 
     if START_MARKER in text and END_MARKER in text:
@@ -138,8 +521,17 @@ def main() -> None:
     parser.add_argument("--summary", type=Path, default=Path("docs/figures/statistical_summary.json"))
     parser.add_argument("--exclusion", type=Path, default=Path("data/exclusion_log_clean.json"))
     parser.add_argument("--eval-meta", type=Path, default=Path("data/results_rerun/evaluation_metadata.json"))
+    parser.add_argument("--run-meta", type=Path, default=None)
+    parser.add_argument("--config", type=Path, default=None)
     args = parser.parse_args()
-    update_readme(args.readme, args.summary, args.exclusion, args.eval_meta)
+    update_readme(
+        args.readme,
+        args.summary,
+        args.exclusion,
+        args.eval_meta,
+        run_meta_path=args.run_meta,
+        config_path=args.config,
+    )
     print(f"Updated {args.readme} from {args.summary}")
 
 

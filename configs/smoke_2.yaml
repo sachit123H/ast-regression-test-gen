@@ -5,8 +5,8 @@ paths:
   data_dir: "data"
   curated_manifest: "data/curated_bugs_smoke_2.json"
   exclusion_log: "data/exclusion_log_clean.json"
-  prefix_root: "tmp/prefix_workspaces"
-  postfix_root: "tmp/postfix_workspaces"
+  prefix_root: "/tmp/d4j_prefix_workspaces"
+  postfix_root: "/tmp/d4j_postfix_workspaces"
   results_dir: "data/results_smoke"
   figures_dir: "docs/figures_smoke"
 
@@ -16,7 +16,7 @@ tools:
   gumtree_java_home: "/usr/lib/jvm/java-17-openjdk-amd64"
   compile_timeout_sec: 180
   test_timeout_sec: 180
-  coverage_timeout_sec: 240
+  coverage_timeout_sec: 120
 
 dataset:
   projects: ["Lang", "Math"]
@@ -28,7 +28,7 @@ dataset:
 
 agent:
   provider: "openai"
-  model: "gpt-4o-2024-08-06"
+  model: "gpt-5.2"
   temperature: 0.0
   max_tokens: 4096
   max_retries: 5

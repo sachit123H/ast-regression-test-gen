@@ -432,7 +432,7 @@ class PrefixSandbox:
     ) -> "PrefixSandbox":
         """Copy raw pre-fix checkout into an isolated agent workspace and strip triggering tests."""
         if agent_workspace_dir.exists():
-            shutil.rmtree(agent_workspace_dir)
+            shutil.rmtree(agent_workspace_dir, ignore_errors=True)
         shutil.copytree(raw_prefix_checkout, agent_workspace_dir, symlinks=False)
 
         blocked: Set[str] = set()

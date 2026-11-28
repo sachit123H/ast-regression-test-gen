@@ -9,13 +9,22 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from src.config import ExperimentConfig
 from src.evaluation.pipeline import _load_trial_for_condition
 
 
-def verify_smoke(results_dir: Path = Path("data/results_smoke")) -> None:
+def verify_smoke(
+    results_dir: Path = Path("data/results_smoke"),
+    config_path: Path = Path("configs/smoke_2.yaml"),
+) -> None:
     trials_dir = results_dir / "trials"
     expected_bugs = ["Lang-14", "Math-5"]
     expected_conds = ["raw_diff", "ast_edit"]
+    expected_model = (
+        ExperimentConfig.from_yaml(config_path).agent.model
+        if config_path.exists()
+        else None
+    )
 
     files = sorted(trials_dir.glob("*.json"))
     assert len(files) == 4, f"Expected 4 trial files in {trials_dir}, found {len(files)}: {[f.name for f in files]}"
@@ -30,6 +39,11 @@ def verify_smoke(results_dir: Path = Path("data/results_smoke")) -> None:
             assert expected_file.exists(), f"Missing expected file {expected_file}"
             loaded = _load_trial_for_condition(trials_dir, bug_key, cond)
             assert loaded is not None, f"pipeline._load_trial_for_condition failed for {bug_key}__{cond}"
+            if expected_model is not None:
+                actual_model = loaded.get("model_name") or loaded.get("model")
+                assert actual_model == expected_model, (
+                    f"Expected model {expected_model!r} in {expected_file.name}, found {actual_model!r}"
+                )
 
             assert loaded.get("transcript"), f"Empty transcript in {expected_file.name}"
             assert "tool_call_log" in loaded, f"Missing tool_call_log in {expected_file.name}"

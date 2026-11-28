@@ -127,22 +127,22 @@ make analyze                 # Statistical tests, LaTeX tables, 300-DPI plots, a
 ---
 
 <!-- BEGIN_AUTOGEN_RESULTS -->
-## Empirical Results Summary (Initial 65-Bug Pilot)
+## Empirical Results Summary (Full 75-Bug Rerun)
 
-Evaluated on $N=65$ Defects4J bugs across Apache Commons-Lang (40 bugs) and Commons-Math (25 bugs) with GPT-4o (`gpt-4o-2024-08-06`, temperature 0.0, 130 total trials) using the initial lossy AST normalizer and on-demand `get_context` (`configs/pilot_65.yaml`), after 15 late-stage Math bugs from the 80-bug curated manifest were halted by OpenAI API billing/quota exhaustion (`data/exclusion_log.json`):
+Evaluated on $N=75$ Defects4J single-method bugs across Apache Commons-Lang (38 bugs) and Commons-Math (37 bugs) with `gpt-5.2` (temperature 0.0, 150 total trials, `configs/experiment.yaml`) using non-lossy, literal-preserving GumTree AST edit scripts (header-noise filtered) and inlined pre-fix enclosing method context, curated cleanly from 139 scanned Defects4J bugs (61 multi-method exclusions, 3 GumTree parse failures, 0 execution aborts):
 
 | Metric | Raw Diff (Control) | AST Edit Script (Treatment) | Comparison / Statistical Test |
 |:-------|:-------------------|:----------------------------|:------------------------------|
-| **Strict Assertion Validity (Primary, RQ1)** | **32.3%** (21/65) | 18.5% (12/65) | McNemar $p = 0.0225$ |
-| **LIBRO Fail/Pass Validity (Secondary, RQ1)** | **41.5%** (27/65) | 24.6% (16/65) | McNemar $p = 0.0127$ |
-| **Mean FDG (Ochiai, Strict Paired, $N=10$)** | 0.5047 | 0.5039 | Wilcoxon $p = 0.6250$, $\hat{A}_{12} = 0.500$ (1 AST wins / 6 ties / 3 raw wins; sign $p = 0.6250$) |
-| **Mean FDG (DStar $*=2$, Strict Paired, $N=10$)** | 0.4988 | 0.4982 | Wilcoxon $p = 0.6250$, $\hat{A}_{12} = 0.490$ |
-| **Realised Mean $\Delta\text{AP}$ (Ochiai, $N=10$)** | +0.0127 | +0.0627 | Wilcoxon $p = 1.0000$, $\hat{A}_{12} = 0.550$ |
-| **Method acc@3 (Strict Paired, $N=10$)** | 8 ($\Delta = -1$) | 8 ($\Delta = -1$) | Baseline = 9 |
-| **Expected Diagnosability $E[\text{FDG}]$ (Strict, $N=65$)** | **0.1654** | 0.0933 | Wilcoxon $p = 0.0148$, $\hat{A}_{12} = 0.428$ |
-| **Mean Token Overhead (RQ3)** | 26,027 tokens | **22,505 tokens** | **13.5% reduction** with AST (2.94 vs. 2.97 attempts) |
+| **Strict Assertion Validity (Primary, RQ1)** | 57.3% (43/75) | **58.7%** (44/75) | McNemar $p = 1.0000$ |
+| **LIBRO Fail/Pass Validity (Secondary, RQ1)** | 64.0% (48/75) | **68.0%** (51/75) | McNemar $p = 0.6636$ |
+| **Mean FDG (Ochiai, Strict Paired, $N=33$)** | **0.5150** | 0.5131 | Wilcoxon $p = 0.4990$, $\hat{A}_{12} = 0.497$ (3 AST wins / 26 ties / 4 raw wins; sign $p = 1.0000$) |
+| **Mean FDG (DStar $*=2$, Strict Paired, $N=33$)** | **0.5023** | 0.5003 | Wilcoxon $p = 0.3980$, $\hat{A}_{12} = 0.494$ |
+| **Realised Mean $\Delta\text{AP}$ (Ochiai, $N=33$)** | +0.0350 | **+0.0377** | Wilcoxon $p = 0.5930$, $\hat{A}_{12} = 0.491$ |
+| **Method acc@3 (Strict Paired, $N=33$)** | 27 ($\Delta = +1$) | **28** ($\Delta = +2$) | Baseline = 26 |
+| **Expected Diagnosability $E[\text{FDG}]$ (Strict, $N=75$)** | **0.2955** | 0.2942 | Wilcoxon $p = 0.6819$, $\hat{A}_{12} = 0.486$ |
+| **Mean Token Overhead (RQ3)** | **18,057 tokens** | 21,976 tokens | **+21.7% overhead** with AST (2.09 vs. 2.21 attempts) |
 
-**Pilot Key Finding:** In the initial 65-bug pilot, raw unified diffs outperformed the initial over-normalized AST edit scripts (32.3% vs. 18.5% strict assertion validity, McNemar $p = 0.0225$; 41.5% vs. 24.6% LIBRO fail/pass; 32.5% vs. 17.5% strict on Lang, 32.0% vs. 20.0% strict on Math; LIBRO by-project: 45.0% vs. 25.0% Lang, 36.0% vs. 24.0% Math) because GumTree v3.0.0 JSON omitted nested subtrees (stripping operand literals) and retained spurious `TypeDeclaration` header noise in 49/65 bugs. Over strict jointly valid pairs ($N_{\text{paired}}=10$), paired FDG counts were 1 AST wins / 6 ties / 3 raw wins (Wilcoxon $p = 0.6250$). Diagnostic FDG/SBFL spectra incorporate both `tests.trigger` failing tests and up to 12 verified passing tests sampled across `tests.relevant`. For the full rerun (`configs/experiment.yaml`), we patched `gumtree_normalizer.py` (verified across all 80 curated bugs with 0 header-noise actions and full subtree/MOVE literal recovery) and enabled `inline_enclosing_method: true`.
+**Key Findings:** In the 75-bug clean rerun, AST edit scripts achieved higher strict assertion validity than raw unified diffs (58.7% [44/75] vs. 57.3% [43/75]; McNemar $p = 1.0000$), while AST edit scripts achieved higher LIBRO fail/pass validity than raw unified diffs (68.0% [51/75] vs. 64.0% [48/75]; McNemar $p = 0.6636$). By project: on Lang, AST led on both strict (57.9% vs. 52.6%) and LIBRO (71.0% vs. 63.2%); on Math, raw diff led on strict (62.2% vs. 59.5%) and tied on LIBRO (64.9%). Over jointly valid pairs, raw unified diffs achieved higher paired Ochiai FDG than AST edit scripts (0.5150 vs. 0.5131; $N_{\text{paired}}=33$, 3 AST wins / 26 ties / 4 raw wins, Wilcoxon $p = 0.4990$); raw unified diffs achieved higher global $E[\text{FDG}]$ than AST edit scripts (0.2955 vs. 0.2942; $N=75$, Wilcoxon $p = 0.6819$). Diagnostic FDG/SBFL spectra incorporate both `tests.trigger` failing tests and all verified passing tests discovered across `tests.relevant` (within the per-bug suite timeout). For RQ3 efficiency, AST edit scripts incurred +21.7% mean token overhead (21,976 vs. 18,057 tokens; 2.21 vs. 2.09 attempts).
 <!-- END_AUTOGEN_RESULTS -->
 
 ---

@@ -591,6 +591,20 @@ $\Delta$AP (Ochiai) & {rq2_delta_ap.get('raw_mean', 0):+.4f} & {rq2_delta_ap.get
 """
     (figures_dir / "table_rq2.tex").write_text(latex_rq2, encoding="utf-8")
 
+    def _bold_latex_pair(
+        raw_val: float,
+        ast_val: float,
+        raw_text: str,
+        ast_text: str,
+        higher_is_better: bool = True,
+    ) -> Tuple[str, str]:
+        if raw_text == ast_text or abs(raw_val - ast_val) < 1e-12:
+            return raw_text, ast_text
+        raw_better = (raw_val > ast_val) if higher_is_better else (raw_val < ast_val)
+        if raw_better:
+            return rf"\textbf{{{raw_text}}}", ast_text
+        return raw_text, rf"\textbf{{{ast_text}}}"
+
     n_total = rq1_strict["n_total"]
     n_paired = rq2_ochiai["n_paired"]
     raw_strict_count = rq1_strict["both_valid"] + rq1_strict["raw_only_valid"]
@@ -598,11 +612,57 @@ $\Delta$AP (Ochiai) & {rq2_delta_ap.get('raw_mean', 0):+.4f} & {rq2_delta_ap.get
     raw_libro_count = rq1_libro["both_valid"] + rq1_libro["raw_only_valid"]
     ast_libro_count = rq1_libro["both_valid"] + rq1_libro["ast_only_valid"]
 
-    raw_tok_str = f"{rq3_efficiency.get('raw_diff', {}).get('mean_tokens', 0):,.0f}" if rq3_efficiency else "N/A"
-    ast_tok_str = f"{rq3_efficiency.get('ast_edit', {}).get('mean_tokens', 0):,.0f}" if rq3_efficiency else "N/A"
-    tok_red_str = f"$-{rq3_efficiency.get('token_reduction_pct', 0):.1f}\\%$ for AST" if "token_reduction_pct" in rq3_efficiency else "---"
-    raw_att_str = f"{rq3_efficiency.get('raw_diff', {}).get('mean_attempts', 0):.2f}" if rq3_efficiency else "N/A"
-    ast_att_str = f"{rq3_efficiency.get('ast_edit', {}).get('mean_attempts', 0):.2f}" if rq3_efficiency else "N/A"
+    raw_s_pct_tex, ast_s_pct_tex = _bold_latex_pair(
+        rq1_strict["raw_rate"],
+        rq1_strict["ast_rate"],
+        f"{rq1_strict['raw_rate']*100:.1f}\\%",
+        f"{rq1_strict['ast_rate']*100:.1f}\\%",
+        higher_is_better=True,
+    )
+    raw_l_pct_tex, ast_l_pct_tex = _bold_latex_pair(
+        rq1_libro["raw_rate"],
+        rq1_libro["ast_rate"],
+        f"{rq1_libro['raw_rate']*100:.1f}\\%",
+        f"{rq1_libro['ast_rate']*100:.1f}\\%",
+        higher_is_better=True,
+    )
+    raw_efdg_tex, ast_efdg_tex = _bold_latex_pair(
+        rq2_expected_fdg_strict.get("raw_mean", 0.0),
+        rq2_expected_fdg_strict.get("ast_mean", 0.0),
+        f"{rq2_expected_fdg_strict.get('raw_mean', 0.0):.4f}",
+        f"{rq2_expected_fdg_strict.get('ast_mean', 0.0):.4f}",
+        higher_is_better=True,
+    )
+
+    has_rq3 = bool(rq3_efficiency and "raw_diff" in rq3_efficiency and "ast_edit" in rq3_efficiency)
+    if has_rq3:
+        raw_tok_val = float(rq3_efficiency["raw_diff"].get("mean_tokens", 0))
+        ast_tok_val = float(rq3_efficiency["ast_edit"].get("mean_tokens", 0))
+        raw_tok_str, ast_tok_str = _bold_latex_pair(
+            raw_tok_val,
+            ast_tok_val,
+            f"{raw_tok_val:,.0f}",
+            f"{ast_tok_val:,.0f}",
+            higher_is_better=False,
+        )
+        raw_att_str = f"{rq3_efficiency['raw_diff'].get('mean_attempts', 0):.2f}"
+        ast_att_str = f"{rq3_efficiency['ast_edit'].get('mean_attempts', 0):.2f}"
+    else:
+        raw_tok_str = "N/A"
+        ast_tok_str = "N/A"
+        raw_att_str = "N/A"
+        ast_att_str = "N/A"
+
+    if "token_reduction_pct" in rq3_efficiency:
+        tok_red = float(rq3_efficiency["token_reduction_pct"])
+        if tok_red > 0:
+            tok_red_str = f"$-{tok_red:.1f}\\%$ for AST"
+        elif tok_red < 0:
+            tok_red_str = f"$+{abs(tok_red):.1f}\\%$ overhead for AST"
+        else:
+            tok_red_str = "$0.0\\%$ for AST"
+    else:
+        tok_red_str = "---"
 
     latex_master = rf"""\begin{{table}}[t]
 \centering
@@ -614,15 +674,15 @@ $\Delta$AP (Ochiai) & {rq2_delta_ap.get('raw_mean', 0):+.4f} & {rq2_delta_ap.get
 \toprule
 Evaluation Dimension & Metric / Scope & Raw Diff & AST Edit & Statistical Test / Counts \\
 \midrule
-\multirow{{2}}{{*}}{{\textbf{{RQ1: BRT Validity}}}} & \textbf{{Strict Assertion-Only (Primary)}}, $N={n_total}$ & \textbf{{{rq1_strict['raw_rate']*100:.1f}\%}} ({raw_strict_count}/{n_total}) & {rq1_strict['ast_rate']*100:.1f}\% ({ast_strict_count}/{n_total}) & McNemar $p = {rq1_strict['p_value']:.4f}$ \\
- & LIBRO Fail/Pass (Secondary), $N={n_total}$ & \textbf{{{rq1_libro['raw_rate']*100:.1f}\%}} ({raw_libro_count}/{n_total}) & {rq1_libro['ast_rate']*100:.1f}\% ({ast_libro_count}/{n_total}) & McNemar $p = {rq1_libro['p_value']:.4f}$ \\
+\multirow{{2}}{{*}}{{\textbf{{RQ1: BRT Validity}}}} & \textbf{{Strict Assertion-Only (Primary)}}, $N={n_total}$ & {raw_s_pct_tex} ({raw_strict_count}/{n_total}) & {ast_s_pct_tex} ({ast_strict_count}/{n_total}) & McNemar $p = {rq1_strict['p_value']:.4f}$ \\
+ & LIBRO Fail/Pass (Secondary), $N={n_total}$ & {raw_l_pct_tex} ({raw_libro_count}/{n_total}) & {ast_l_pct_tex} ({ast_libro_count}/{n_total}) & McNemar $p = {rq1_libro['p_value']:.4f}$ \\
 \midrule
 \multirow{{4}}{{*}}{{\textbf{{RQ2: Diagnostic Quality}}}} & Ochiai FDG (Strict Paired, $N={n_paired}$) & {rq2_ochiai.get('raw_mean', 0):.4f} & {rq2_ochiai.get('ast_mean', 0):.4f} & Wilcoxon $p = {rq2_ochiai['p_value']:.4f}$, counts {paired_counts_str} \\
  & DStar FDG (Strict Paired, $N={n_paired}$) & {rq2_dstar.get('raw_mean', 0):.4f} & {rq2_dstar.get('ast_mean', 0):.4f} & Wilcoxon $p = {rq2_dstar['p_value']:.4f}$ ($\hat{{A}}_{{12}} = {rq2_dstar['a12']:.3f}$) \\
  & Realized $\Delta$AP (Ochiai, $N={n_paired}$) & {rq2_delta_ap.get('raw_mean', 0):+.4f} & {rq2_delta_ap.get('ast_mean', 0):+.4f} & Wilcoxon $p = {rq2_delta_ap['p_value']:.4f}$ ($\hat{{A}}_{{12}} = {rq2_delta_ap['a12']:.3f}$) \\
- & \textbf{{Expected Diagnosability $E[\text{{FDG}}]$ (Strict, $N={n_total}$)}} & \textbf{{{rq2_expected_fdg_strict.get('raw_mean', 0):.4f}}} & {rq2_expected_fdg_strict.get('ast_mean', 0):.4f} & Wilcoxon $p = {rq2_expected_fdg_strict['p_value']:.4f}$ ($\hat{{A}}_{{12}} = {rq2_expected_fdg_strict['a12']:.3f}$) \\
+ & \textbf{{Expected Diagnosability $E[\text{{FDG}}]$ (Strict, $N={n_total}$)}} & {raw_efdg_tex} & {ast_efdg_tex} & Wilcoxon $p = {rq2_expected_fdg_strict['p_value']:.4f}$ ($\hat{{A}}_{{12}} = {rq2_expected_fdg_strict['a12']:.3f}$) \\
 \midrule
-\multirow{{2}}{{*}}{{\textbf{{RQ3: Efficiency \& Iterations}}}} & Mean Token Overhead / Bug & {raw_tok_str} & \textbf{{{ast_tok_str}}} & {tok_red_str} \\
+\multirow{{2}}{{*}}{{\textbf{{RQ3: Efficiency \& Iterations}}}} & Mean Token Overhead / Bug & {raw_tok_str} & {ast_tok_str} & {tok_red_str} \\
  & Mean Iteration Attempts / Bug & {raw_att_str} & {ast_att_str} & 5-retry budget \\
 \bottomrule
 \end{{tabular}}%

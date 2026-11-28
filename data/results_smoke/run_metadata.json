@@ -1,6 +1,6 @@
 {
-  "timestamp_utc": "2026-11-28T04:38:40.830674+00:00",
-  "git_commit": "1ab2836b27d80fe812c1920654e0737a1b388bae",
+  "timestamp_utc": "2026-11-28T08:12:34.013606+00:00",
+  "git_commit": "6eabbba044fd953dad174283db7f4a43f0b6baf2",
   "config_path": "configs/smoke_2.yaml",
   "conditions": [
     "raw_diff",
@@ -10,7 +10,7 @@
   "num_bugs": 2,
   "agent": {
     "provider": "openai",
-    "model": "gpt-4o-2024-08-06",
+    "model": "gpt-5.2",
     "temperature": 0.0,
     "max_retries": 5,
     "inline_enclosing_method": true

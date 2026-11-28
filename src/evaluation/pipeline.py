@@ -20,6 +20,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import csv
 from datetime import datetime, timezone
 import json
+import os
 import random
 import re
 import shutil
@@ -57,6 +58,8 @@ def _measure_single_test_cobertura(
     timeout: int = 180,
     is_chart: bool = False,
     require_pass: bool = False,
+    bug_key: str = "",
+    timed_out_counter: Optional[List[int]] = None,
 ) -> Optional[CoberturaCoverage]:
     """Run `defects4j coverage -t <fqn_test>` on pre-fix checkout and parse `coverage.xml`."""
     cov_xml = prefix_work_dir / "coverage.xml"
@@ -66,15 +69,23 @@ def _measure_single_test_cobertura(
     if require_pass and failing_log.exists():
         failing_log.unlink()
     cmd = wrap_d4j_cmd([d4j_bin, "coverage", "-t", fqn_test], is_chart=is_chart)
-    proc = subprocess.run(
-        cmd,
-        cwd=str(prefix_work_dir),
-        capture_output=True,
-        text=True,
-        errors="replace",
-        timeout=timeout,
-        env=get_d4j_env(),
-    )
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=str(prefix_work_dir),
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=timeout,
+            env=get_d4j_env(),
+            start_new_session=(os.name != "nt"),
+        )
+    except subprocess.TimeoutExpired:
+        label = bug_key or prefix_work_dir.name
+        print(f"[WARN] Cobertura timed out after {timeout}s for {fqn_test} on {label}", flush=True)
+        if timed_out_counter is not None:
+            timed_out_counter[0] += 1
+        return None
     if proc.returncode != 0 or not cov_xml.exists():
         return None
     if require_pass:
@@ -421,6 +432,7 @@ def _evaluate_single_bug(
             if raw_pre_dir.exists():
                 base_covs: List[CoberturaCoverage] = []
                 base_results: List[int] = []
+                timed_out_counter = [0]
                 for trig in bug["triggering_tests"]:
                     cov = _measure_single_test_cobertura(
                         raw_pre_dir,
@@ -429,6 +441,8 @@ def _evaluate_single_bug(
                         d4j_bin=cfg.tools.defects4j_bin,
                         timeout=cfg.tools.coverage_timeout_sec,
                         is_chart=is_chart,
+                        bug_key=bug_key,
+                        timed_out_counter=timed_out_counter,
                     )
                     if cov is not None:
                         base_covs.append(cov)
@@ -436,6 +450,7 @@ def _evaluate_single_bug(
 
                 baseline_passing_total = 0
                 is_full_suite = bool(cfg.evaluation.fdg_use_full_relevant_suite)
+                cap: Optional[int] = None
                 if cfg.evaluation.include_passing_baseline_tests:
                     cap = None if cfg.evaluation.fdg_use_full_relevant_suite else cfg.evaluation.fdg_max_passing_tests
                     pass_fqns, baseline_passing_total = extract_relevant_passing_test_fqns_with_total(
@@ -461,6 +476,8 @@ def _evaluate_single_bug(
                             timeout=cfg.tools.coverage_timeout_sec,
                             is_chart=is_chart,
                             require_pass=True,
+                            bug_key=bug_key,
+                            timed_out_counter=timed_out_counter,
                         )
                         if pcov is not None:
                             base_covs.append(pcov)
@@ -492,6 +509,7 @@ def _evaluate_single_bug(
                         "baseline_passing_tests_used": n_pass,
                         "baseline_passing_tests_total": baseline_passing_total,
                         "is_full_relevant_suite": is_full_suite and (n_pass >= baseline_passing_total or baseline_passing_total == 0),
+                        "timed_out_tests": timed_out_counter[0],
                         "num_baseline_failing": n_fail,
                         "num_baseline_passing": n_pass,
                         "candidates": {},
@@ -518,15 +536,20 @@ def _evaluate_single_bug(
                             t_file.write_text(trial["final_java_source"], encoding="utf-8")
 
                             d4j_env = get_d4j_env()
-                            comp_cov = subprocess.run(
-                                wrap_d4j_cmd([cfg.tools.defects4j_bin, "compile"], is_chart=is_chart),
-                                cwd=str(cov_work),
-                                capture_output=True,
-                                text=True,
-                                errors="replace",
-                                timeout=cfg.tools.compile_timeout_sec,
-                                env=d4j_env,
-                            )
+                            try:
+                                comp_cov = subprocess.run(
+                                    wrap_d4j_cmd([cfg.tools.defects4j_bin, "compile"], is_chart=is_chart),
+                                    cwd=str(cov_work),
+                                    capture_output=True,
+                                    text=True,
+                                    errors="replace",
+                                    timeout=cfg.tools.compile_timeout_sec,
+                                    env=d4j_env,
+                                    start_new_session=(os.name != "nt"),
+                                )
+                            except subprocess.TimeoutExpired:
+                                print(f"[WARN] Cobertura compile timed out for {bug_key} ({cond})", flush=True)
+                                continue
                             if comp_cov.returncode != 0:
                                 continue
 
@@ -538,6 +561,8 @@ def _evaluate_single_bug(
                                 d4j_bin=cfg.tools.defects4j_bin,
                                 timeout=cfg.tools.coverage_timeout_sec,
                                 is_chart=is_chart,
+                                bug_key=bug_key,
+                                timed_out_counter=timed_out_counter,
                             )
                             if cand_cov is not None:
                                 cand_vec = [1 if e in cand_cov.covered_lines else 0 for e in elements]
