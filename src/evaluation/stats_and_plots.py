@@ -37,8 +37,62 @@ def wilson_ci(k: int, n: int, z: float = 1.959963984540054) -> Tuple[float, floa
     return (round(max(0.0, center - half), 4), round(min(1.0, center + half), 4))
 
 
+def paired_proportion_diff_ci(
+    both_valid: int,
+    ast_only: int,
+    raw_only: int,
+    both_invalid: int,
+    z: float = 1.959963984540054,
+) -> Dict[str, Any]:
+    """Compute paired-difference (AST - Raw) Wald and Newcombe Method 10 score 95% CIs."""
+    n = both_valid + ast_only + raw_only + both_invalid
+    if n <= 0:
+        return {
+            "diff_ast_minus_raw": 0.0,
+            "diff_wald_ci_95": [0.0, 0.0],
+            "diff_newcombe_ci_95": [0.0, 0.0],
+        }
+    p_ast = (both_valid + ast_only) / n
+    p_raw = (both_valid + raw_only) / n
+    diff = p_ast - p_raw
+
+    var_num = max(0.0, (ast_only + raw_only) - ((ast_only - raw_only) ** 2) / n)
+    se_wald = float(np.sqrt(var_num)) / n
+    wald_lo = max(-1.0, diff - z * se_wald)
+    wald_hi = min(1.0, diff + z * se_wald)
+
+    def _wilson_raw(k: int) -> Tuple[float, float]:
+        p = k / n
+        denom = 1.0 + (z * z) / n
+        center = (p + (z * z) / (2.0 * n)) / denom
+        half = (z * float(np.sqrt((p * (1.0 - p) + (z * z) / (4.0 * n)) / n))) / denom
+        return max(0.0, center - half), min(1.0, center + half)
+
+    l1, u1 = _wilson_raw(both_valid + ast_only)
+    l2, u2 = _wilson_raw(both_valid + raw_only)
+    denom = float(
+        np.sqrt(
+            (both_valid + ast_only)
+            * (raw_only + both_invalid)
+            * (both_valid + raw_only)
+            * (ast_only + both_invalid)
+        )
+    )
+    phi = ((both_valid * both_invalid) - (ast_only * raw_only)) / denom if denom > 0.0 else 0.0
+    delta1, eps1 = p_ast - l1, u1 - p_ast
+    delta2, eps2 = p_raw - l2, u2 - p_raw
+    newc_lo = max(-1.0, diff - float(np.sqrt(max(0.0, delta1**2 - 2.0 * phi * delta1 * eps2 + eps2**2))))
+    newc_hi = min(1.0, diff + float(np.sqrt(max(0.0, eps1**2 - 2.0 * phi * eps1 * delta2 + delta2**2))))
+
+    return {
+        "diff_ast_minus_raw": round(diff, 4),
+        "diff_wald_ci_95": [round(wald_lo, 4), round(wald_hi, 4)],
+        "diff_newcombe_ci_95": [round(newc_lo, 4), round(newc_hi, 4)],
+    }
+
+
 def mcnemar_exact(raw_valid: Sequence[bool], ast_valid: Sequence[bool]) -> Dict[str, Any]:
-    """Exact two-sided McNemar test on paired binary outcomes with Wilson 95% CIs."""
+    """Exact two-sided McNemar test on paired binary outcomes with Wilson & paired-diff 95% CIs."""
     n_total = len(raw_valid)
     both_valid = sum(1 for r, a in zip(raw_valid, ast_valid) if r and a)
     raw_only = sum(1 for r, a in zip(raw_valid, ast_valid) if r and not a)
@@ -53,6 +107,8 @@ def mcnemar_exact(raw_valid: Sequence[bool], ast_valid: Sequence[bool]) -> Dict[
         p_val = 1.0
     else:
         p_val = float(stats.binomtest(min(raw_only, ast_only), discordant, 0.5).pvalue)
+
+    diff_cis = paired_proportion_diff_ci(both_valid, ast_only, raw_only, both_invalid)
 
     return {
         "n_total": n_total,
@@ -70,6 +126,7 @@ def mcnemar_exact(raw_valid: Sequence[bool], ast_valid: Sequence[bool]) -> Dict[
         "ast_rate": round(ast_total_valid / max(1, n_total), 4),
         "raw_ci_95": list(wilson_ci(raw_total_valid, n_total)),
         "ast_ci_95": list(wilson_ci(ast_total_valid, n_total)),
+        **diff_cis,
         "p_value": round(p_val, 6),
     }
 
@@ -542,20 +599,22 @@ def analyze_evaluation_records(
     # Write LaTeX Table for RQ1 (Strict Assertion-Only PRIMARY, Differential secondary)
     raw_ci_s = rq1_strict.get("raw_ci_95", [0.0, 0.0])
     ast_ci_s = rq1_strict.get("ast_ci_95", [0.0, 0.0])
+    diff_ci_s = rq1_strict.get("diff_wald_ci_95", [0.0, 0.0])
     raw_ci_l = rq1_libro.get("raw_ci_95", [0.0, 0.0])
     ast_ci_l = rq1_libro.get("ast_ci_95", [0.0, 0.0])
+    diff_ci_l = rq1_libro.get("diff_wald_ci_95", [0.0, 0.0])
     latex_rq1 = rf"""\begin{{table}}[t]
 \centering
 \small
 \caption{{RQ1: Bug-Reproducing Test Validity --- Raw Diff (Control) vs. AST Edit Script (Treatment), $N={rq1_strict['n_total']}$.}}
 \label{{tab:rq1_validity}}
 \resizebox{{\textwidth}}{{!}}{{%
-\begin{{tabular}}{{lrrrr}}
+\begin{{tabular}}{{lrrrrr}}
 \toprule
-Validity Criterion & Raw Diff (95\% CI) & AST Edit Script (95\% CI) & Both Valid & McNemar $p$ \\
+Validity Criterion & Raw Diff (95\% CI) & AST Edit Script (95\% CI) & $\Delta$ (95\% Wald CI) & Both Valid & McNemar $p$ \\
 \midrule
-Strict Assertion-Only (Primary) & {rq1_strict['raw_rate']*100:.1f}\% [{raw_ci_s[0]*100:.1f}, {raw_ci_s[1]*100:.1f}] & {rq1_strict['ast_rate']*100:.1f}\% [{ast_ci_s[0]*100:.1f}, {ast_ci_s[1]*100:.1f}] & {rq1_strict['both_valid']} & {rq1_strict['p_value']:.4f} \\
-Differential Fail/Pass (Secondary) & {rq1_libro['raw_rate']*100:.1f}\% [{raw_ci_l[0]*100:.1f}, {raw_ci_l[1]*100:.1f}] & {rq1_libro['ast_rate']*100:.1f}\% [{ast_ci_l[0]*100:.1f}, {ast_ci_l[1]*100:.1f}] & {rq1_libro['both_valid']} & {rq1_libro['p_value']:.4f} \\
+Strict Assertion-Only (Primary) & {rq1_strict['raw_rate']*100:.1f}\% [{raw_ci_s[0]*100:.1f}, {raw_ci_s[1]*100:.1f}] & {rq1_strict['ast_rate']*100:.1f}\% [{ast_ci_s[0]*100:.1f}, {ast_ci_s[1]*100:.1f}] & {rq1_strict.get('diff_ast_minus_raw', 0)*100:+.1f} pp [{diff_ci_s[0]*100:+.1f}, {diff_ci_s[1]*100:+.1f}] & {rq1_strict['both_valid']} & {rq1_strict['p_value']:.4f} \\
+Differential Fail/Pass (Secondary) & {rq1_libro['raw_rate']*100:.1f}\% [{raw_ci_l[0]*100:.1f}, {raw_ci_l[1]*100:.1f}] & {rq1_libro['ast_rate']*100:.1f}\% [{ast_ci_l[0]*100:.1f}, {ast_ci_l[1]*100:.1f}] & {rq1_libro.get('diff_ast_minus_raw', 0)*100:+.1f} pp [{diff_ci_l[0]*100:+.1f}, {diff_ci_l[1]*100:+.1f}] & {rq1_libro['both_valid']} & {rq1_libro['p_value']:.4f} \\
 \bottomrule
 \end{{tabular}}%
 }}

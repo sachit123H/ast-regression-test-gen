@@ -21,6 +21,15 @@
       0.4737,
       0.6912
     ],
+    "diff_ast_minus_raw": 0.0133,
+    "diff_wald_ci_95": [
+      -0.1064,
+      0.1331
+    ],
+    "diff_newcombe_ci_95": [
+      -0.104,
+      0.13
+    ],
     "p_value": 1.0
   },
   "rq1_valid_differential": {
@@ -45,6 +54,15 @@
       0.5679,
       0.7746
     ],
+    "diff_ast_minus_raw": 0.04,
+    "diff_wald_ci_95": [
+      -0.0794,
+      0.1594
+    ],
+    "diff_newcombe_ci_95": [
+      -0.0783,
+      0.1567
+    ],
     "p_value": 0.663624
   },
   "rq1_libro_validity": {
@@ -68,6 +86,15 @@
     "ast_ci_95": [
       0.5679,
       0.7746
+    ],
+    "diff_ast_minus_raw": 0.04,
+    "diff_wald_ci_95": [
+      -0.0794,
+      0.1594
+    ],
+    "diff_newcombe_ci_95": [
+      -0.0783,
+      0.1567
     ],
     "p_value": 0.663624
   },
@@ -94,6 +121,15 @@
         0.4219,
         0.7215
       ],
+      "diff_ast_minus_raw": 0.0526,
+      "diff_wald_ci_95": [
+        -0.1096,
+        0.2149
+      ],
+      "diff_newcombe_ci_95": [
+        -0.1047,
+        0.2052
+      ],
       "p_value": 0.753906
     },
     "Math": {
@@ -117,6 +153,15 @@
       "ast_ci_95": [
         0.4349,
         0.7365
+      ],
+      "diff_ast_minus_raw": -0.027,
+      "diff_wald_ci_95": [
+        -0.2025,
+        0.1484
+      ],
+      "diff_newcombe_ci_95": [
+        -0.194,
+        0.1425
       ],
       "p_value": 1.0
     }
@@ -144,6 +189,15 @@
         0.5524,
         0.83
       ],
+      "diff_ast_minus_raw": 0.0789,
+      "diff_wald_ci_95": [
+        -0.0737,
+        0.2316
+      ],
+      "diff_newcombe_ci_95": [
+        -0.0724,
+        0.2254
+      ],
       "p_value": 0.507812
     },
     "Math": {
@@ -167,6 +221,15 @@
       "ast_ci_95": [
         0.4876,
         0.7817
+      ],
+      "diff_ast_minus_raw": 0.0,
+      "diff_wald_ci_95": [
+        -0.1835,
+        0.1835
+      ],
+      "diff_newcombe_ci_95": [
+        -0.1769,
+        0.1769
       ],
       "p_value": 1.0
     }

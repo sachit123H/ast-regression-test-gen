@@ -9,11 +9,14 @@ Supports:
 from __future__ import annotations
 
 import json
+import logging
 import os
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
+
+logger = logging.getLogger(__name__)
 
 
 def _load_dotenv_if_present(dotenv_path: Path = Path(".env")) -> None:
@@ -97,6 +100,14 @@ class LLMResponse:
     tool_calls: List[ToolCall] = field(default_factory=list)
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    requested_kwargs: Dict[str, Any] = field(default_factory=dict)
+    effective_kwargs: Dict[str, Any] = field(default_factory=dict)
+    fallback_dropped_params: List[str] = field(default_factory=list)
+
+
+def _sanitize_request_kwargs(kwargs: Dict[str, Any]) -> Dict[str, Any]:
+    """Return scalar request parameters without conversation message or tool schemas."""
+    return {k: v for k, v in kwargs.items() if k not in {"system", "messages", "tools"}}
 
 
 def _is_reasoning_or_gpt5_model(model: str) -> bool:
@@ -127,6 +138,7 @@ class LLMClient:
         self.temperature = temperature
         self.max_tokens = max_tokens
         self.api_base_url = api_base_url
+        self.last_request_metadata: Dict[str, Any] = {}
 
         if self.provider in {"openai", "openai_compatible"}:
             from openai import OpenAI  # type: ignore
@@ -185,6 +197,9 @@ class LLMClient:
         tools: List[Dict[str, Any]],
     ) -> LLMResponse:
         kwargs = self._build_openai_kwargs(messages, tools)
+        requested_meta = _sanitize_request_kwargs(kwargs)
+        effective_kwargs = kwargs
+        dropped_params: List[str] = []
 
         try:
             resp = _retry_with_backoff(lambda: self._client.chat.completions.create(**kwargs))
@@ -200,13 +215,30 @@ class LLMClient:
                 and ("temperature" in kwargs or "reasoning_effort" in kwargs)
             ):
                 fallback_kwargs = dict(kwargs)
-                fallback_kwargs.pop("temperature", None)
-                fallback_kwargs.pop("reasoning_effort", None)
+                for param in ("temperature", "reasoning_effort"):
+                    if param in fallback_kwargs:
+                        fallback_kwargs.pop(param)
+                        dropped_params.append(param)
+                effective_kwargs = fallback_kwargs
+                effective_meta_warn = _sanitize_request_kwargs(fallback_kwargs)
+                logger.warning(
+                    "OpenAI 400 parameter fallback for model=%s: dropped=%s requested=%s effective=%s",
+                    self.model,
+                    dropped_params,
+                    requested_meta,
+                    effective_meta_warn,
+                )
                 resp = _retry_with_backoff(
                     lambda: self._client.chat.completions.create(**fallback_kwargs)
                 )
             else:
                 raise
+        effective_meta = _sanitize_request_kwargs(effective_kwargs)
+        self.last_request_metadata = {
+            "requested_kwargs": requested_meta,
+            "effective_kwargs": effective_meta,
+            "fallback_dropped_params": list(dropped_params),
+        }
         msg = resp.choices[0].message
         tool_calls: List[ToolCall] = []
         for tc in msg.tool_calls or []:
@@ -222,6 +254,9 @@ class LLMClient:
             tool_calls=tool_calls,
             prompt_tokens=getattr(usage, "prompt_tokens", 0) if usage else 0,
             completion_tokens=getattr(usage, "completion_tokens", 0) if usage else 0,
+            requested_kwargs=requested_meta,
+            effective_kwargs=effective_meta,
+            fallback_dropped_params=list(dropped_params),
         )
 
     def _call_anthropic(
@@ -277,15 +312,23 @@ class LLMClient:
             for t in tools
         ]
 
+        anth_kwargs: Dict[str, Any] = {
+            "model": self.model,
+            "system": system_prompt,
+            "messages": anth_messages,
+            "tools": anth_tools,
+            "temperature": self.temperature,
+            "max_tokens": self.max_tokens,
+        }
+        req_meta = _sanitize_request_kwargs(anth_kwargs)
+        self.last_request_metadata = {
+            "requested_kwargs": dict(req_meta),
+            "effective_kwargs": dict(req_meta),
+            "fallback_dropped_params": [],
+        }
+
         def _invoke():
-            return self._client.messages.create(
-                model=self.model,
-                system=system_prompt,
-                messages=anth_messages,
-                tools=anth_tools,
-                temperature=self.temperature,
-                max_tokens=self.max_tokens,
-            )
+            return self._client.messages.create(**anth_kwargs)
 
         resp = _retry_with_backoff(_invoke)
         text_parts: List[str] = []
@@ -302,4 +345,7 @@ class LLMClient:
             tool_calls=tool_calls,
             prompt_tokens=getattr(resp.usage, "input_tokens", 0),
             completion_tokens=getattr(resp.usage, "output_tokens", 0),
+            requested_kwargs=dict(req_meta),
+            effective_kwargs=dict(req_meta),
+            fallback_dropped_params=[],
         )

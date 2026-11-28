@@ -1,9 +1,12 @@
 """Tests for prompt symmetry, inline enclosing-method context, and trial loop wiring."""
 
 from pathlib import Path
+import logging
 import os
 from types import SimpleNamespace
 from typing import Any, Dict, List
+
+import pytest
 
 from src.agent.llm_client import LLMClient, LLMResponse, ToolCall, _load_dotenv_if_present
 from src.config import AgentConfig, ExperimentConfig
@@ -219,6 +222,7 @@ def test_experiment_configs_default_to_gpt_5_2():
 
 
 def test_llm_client_gpt52_uses_max_completion_tokens_and_safe_params(monkeypatch):
+    pytest.importorskip("openai")
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test-dummy")
     seen_kwargs: List[Dict[str, Any]] = []
 
@@ -237,6 +241,10 @@ def test_llm_client_gpt52_uses_max_completion_tokens_and_safe_params(monkeypatch
     client_52._client = fake_client
     resp = client_52.chat_with_tools(messages=[{"role": "user", "content": "hi"}], tools=TOOL_SCHEMAS)
     assert resp.text == "ok"
+    assert resp.fallback_dropped_params == []
+    assert resp.requested_kwargs == resp.effective_kwargs
+    assert client_52.last_request_metadata["effective_kwargs"]["temperature"] == 0.0
+    assert client_52.last_request_metadata["effective_kwargs"]["reasoning_effort"] == "none"
     kw_52 = seen_kwargs[-1]
     assert kw_52["model"] == "gpt-5.2"
     assert kw_52["max_completion_tokens"] == 4096
@@ -262,7 +270,8 @@ def test_llm_client_gpt52_uses_max_completion_tokens_and_safe_params(monkeypatch
     assert kw_4o["temperature"] == 0.0
 
 
-def test_llm_client_gpt52_retries_without_temperature_if_400_rejected(monkeypatch):
+def test_llm_client_gpt52_retries_without_temperature_if_400_rejected(monkeypatch, caplog):
+    pytest.importorskip("openai")
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test-dummy")
     calls: List[Dict[str, Any]] = []
 
@@ -279,7 +288,8 @@ def test_llm_client_gpt52_retries_without_temperature_if_400_rejected(monkeypatc
     client._client = SimpleNamespace(
         chat=SimpleNamespace(completions=SimpleNamespace(create=_fake_create))
     )
-    resp = client.chat_with_tools(messages=[{"role": "user", "content": "hi"}], tools=TOOL_SCHEMAS)
+    with caplog.at_level(logging.WARNING):
+        resp = client.chat_with_tools(messages=[{"role": "user", "content": "hi"}], tools=TOOL_SCHEMAS)
     assert resp.text == "recovered"
     assert len(calls) == 2
     assert "temperature" in calls[0] and "reasoning_effort" in calls[0]
@@ -287,3 +297,15 @@ def test_llm_client_gpt52_retries_without_temperature_if_400_rejected(monkeypatc
     assert "reasoning_effort" not in calls[1]
     assert calls[1]["max_completion_tokens"] == 4096
     assert "max_tokens" not in calls[1]
+    assert resp.fallback_dropped_params == ["temperature", "reasoning_effort"]
+    assert resp.requested_kwargs["temperature"] == 0.0
+    assert resp.requested_kwargs["reasoning_effort"] == "none"
+    assert "temperature" not in resp.effective_kwargs
+    assert "reasoning_effort" not in resp.effective_kwargs
+    assert resp.effective_kwargs["max_completion_tokens"] == 4096
+    assert client.last_request_metadata == {
+        "requested_kwargs": resp.requested_kwargs,
+        "effective_kwargs": resp.effective_kwargs,
+        "fallback_dropped_params": ["temperature", "reasoning_effort"],
+    }
+    assert "OpenAI 400 parameter fallback" in caplog.text

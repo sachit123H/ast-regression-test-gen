@@ -5,6 +5,7 @@ from pathlib import Path
 from src.evaluation.stats_and_plots import (
     analyze_evaluation_records,
     mcnemar_exact,
+    paired_proportion_diff_ci,
     paired_wilcoxon_summary,
     vargha_delaney_a12,
 )
@@ -16,9 +17,21 @@ def test_mcnemar_and_a12():
     assert res["ast_only_valid"] == 6
     assert res["raw_only_valid"] == 0
     assert res["p_value"] < 0.05
+    assert "diff_wald_ci_95" in res and "diff_newcombe_ci_95" in res
 
     assert vargha_delaney_a12([0.8, 0.9, 0.7], [0.2, 0.3, 0.4]) == 1.0
     assert vargha_delaney_a12([0.5, 0.5], [0.5, 0.5]) == 0.5
+
+    # Verify exact 75-bug strict and LIBRO paired-difference 95% CIs
+    strict_diff = paired_proportion_diff_ci(both_valid=33, ast_only=11, raw_only=10, both_invalid=21)
+    assert strict_diff["diff_ast_minus_raw"] == 0.0133
+    assert strict_diff["diff_wald_ci_95"] == [-0.1064, 0.1331]
+    assert strict_diff["diff_newcombe_ci_95"] == [-0.104, 0.13]
+
+    libro_diff = paired_proportion_diff_ci(both_valid=39, ast_only=12, raw_only=9, both_invalid=15)
+    assert libro_diff["diff_ast_minus_raw"] == 0.04
+    assert libro_diff["diff_wald_ci_95"] == [-0.0794, 0.1594]
+    assert libro_diff["diff_newcombe_ci_95"] == [-0.0783, 0.1567]
 
 
 def test_analyze_evaluation_records_generates_tables_and_plots(tmp_path: Path):

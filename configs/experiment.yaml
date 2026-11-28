@@ -3,7 +3,7 @@
 # - Literal-preserving GumTree normalizer + balanced header-noise cancellation
 # - Enclosing-method body inlining in both Control and Treatment prompts (Nov 25 email)
 # - Strict assertion validity primary + passing/failing baseline FDG
-# - 3 repeats per (bug, condition) with transient 429 retry-backoff
+# - 1 repeat per (bug, condition) with transient 429 retry-backoff
 
 paths:
   data_dir: "data"

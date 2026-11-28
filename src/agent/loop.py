@@ -68,6 +68,7 @@ class AgentTrialResult:
     model_name: str = ""
     opaque_case_id: str = ""
     inline_enclosing_method: bool = True
+    llm_request_metadata: Dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -339,4 +340,5 @@ def run_agentic_trial(
         model_name=llm.model,
         opaque_case_id=opaque_case_id,
         inline_enclosing_method=inline_enclosing_method,
+        llm_request_metadata=dict(getattr(llm, "last_request_metadata", {}) or {}),
     )
