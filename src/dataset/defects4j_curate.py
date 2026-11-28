@@ -203,6 +203,18 @@ def find_enclosing_methods(source_text: str, changed_lines: List[int]) -> List[M
     return matched
 
 
+def is_strictly_single_method_fix(
+    source_text: str, changed_lines: List[int]
+) -> Tuple[bool, List[MethodSpan]]:
+    """Return (True, [span]) iff changed_lines is non-empty and every line lies inside one method."""
+    matched = find_enclosing_methods(source_text, changed_lines)
+    if not changed_lines or len(matched) != 1:
+        return False, matched
+    sp = matched[0]
+    all_inside = all(sp.start_line <= ln <= sp.end_line for ln in changed_lines)
+    return all_inside, matched
+
+
 def curate_defects4j(cfg: ExperimentConfig) -> Tuple[List[CuratedBug], Dict[str, Any]]:
     """Run the 3-filter Defects4J curation pipeline and persist manifest + exclusion log."""
     d4j = cfg.tools.defects4j_bin
@@ -313,8 +325,9 @@ def curate_defects4j(cfg: ExperimentConfig) -> Tuple[List[CuratedBug], Dict[str,
             raw_diff = extract_raw_git_diff(pre_java, post_java, rel_java)
             changed_lines = parse_diff_changed_lines(raw_diff)
             pre_source = pre_java.read_text(encoding="utf-8", errors="replace")
-            enclosing_methods = find_enclosing_methods(pre_source, changed_lines)
-            is_single_method = len(enclosing_methods) == 1
+            is_single_method, enclosing_methods = is_strictly_single_method_fix(
+                pre_source, changed_lines
+            )
 
             primary_method = (
                 enclosing_methods[0]
@@ -407,6 +420,7 @@ def curate_defects4j(cfg: ExperimentConfig) -> Tuple[List[CuratedBug], Dict[str,
         "total_scanned": total_scanned,
         "total_selected": len(curated),
         "localized_filter_relaxed": relaxed_applied,
+        "single_method_filter_method": "regex_method_span_bounds",
         "exclusion_counts": {k: len(v) for k, v in exclusions.items()},
         "exclusions": exclusions,
     }

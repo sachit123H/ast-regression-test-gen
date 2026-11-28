@@ -1,0 +1,62 @@
+[
+  {
+    "bug_key": "Lang-14",
+    "project": "Lang",
+    "bug_id": 14,
+    "modified_classes": [
+      "org.apache.commons.lang3.StringUtils"
+    ],
+    "relevant_classes": [
+      "org.apache.commons.lang3.CharSequenceUtils",
+      "org.apache.commons.lang3.StringUtils"
+    ],
+    "triggering_tests": [
+      "org.apache.commons.lang3.StringUtilsEqualsIndexOfTest::testEquals"
+    ],
+    "dir_src_classes": "src/main/java",
+    "dir_src_tests": "src/test/java",
+    "target_rel_file": "src/main/java/org/apache/commons/lang3/StringUtils.java",
+    "enclosing_method": "equals",
+    "enclosing_method_start": 781,
+    "enclosing_method_end": 789,
+    "raw_diff": "diff --git aa/src/main/java/org/apache/commons/lang3/StringUtils.java bb/src/main/java/org/apache/commons/lang3/StringUtils.java\nindex 535a3f2..4733b7e 100644\n--- aa/src/main/java/org/apache/commons/lang3/StringUtils.java\n+++ bb/src/main/java/org/apache/commons/lang3/StringUtils.java\n@@ -785,7 +785,10 @@ public class StringUtils {\n         if (cs1 == null || cs2 == null) {\n             return false;\n         }\n+        if (cs1 instanceof String && cs2 instanceof String) {\n             return cs1.equals(cs2);\n+        }\n+        return CharSequenceUtils.regionMatches(cs1, false, 0, cs2, 0, Math.max(cs1.length(), cs2.length()));\n     }\n \n     /**",
+    "ast_edit_script": "File: src/main/java/org/apache/commons/lang3/StringUtils.java\nEnclosing Method: equals\nAST Edit Operations (5):\n  1. INSERT IfStatement into Block :: `if (cs1 instanceof String && cs2 instanceof String) { return cs1.equals(cs2); }`\n  2. INSERT ReturnStatement into Block :: `return CharSequenceUtils.regionMatches(cs1, false, 0, cs2, 0, Math.max(cs1.length(), cs2.length()));`\n  3. INSERT InfixExpression into IfStatement :: `cs1 instanceof String && cs2 instanceof String`\n  4. INSERT Block into IfStatement :: `{ return cs1.equals(cs2); }`\n  5. MOVE ReturnStatement into Block :: `return cs1.equals(cs2);`",
+    "ast_action_count": 5,
+    "is_single_method_fix": true,
+    "enclosing_method_source": " 781 |     public static boolean equals(CharSequence cs1, CharSequence cs2) {\n 782 |         if (cs1 == cs2) {\n 783 |             return true;\n 784 |         }\n 785 |         if (cs1 == null || cs2 == null) {\n 786 |             return false;\n 787 |         }\n 788 |             return cs1.equals(cs2);\n 789 |     }"
+  },
+  {
+    "bug_key": "Math-5",
+    "project": "Math",
+    "bug_id": 5,
+    "modified_classes": [
+      "org.apache.commons.math3.complex.Complex"
+    ],
+    "relevant_classes": [
+      "org.apache.commons.math3.complex.Complex",
+      "org.apache.commons.math3.exception.MathIllegalArgumentException",
+      "org.apache.commons.math3.exception.MathIllegalNumberException",
+      "org.apache.commons.math3.exception.NotPositiveException",
+      "org.apache.commons.math3.exception.NullArgumentException",
+      "org.apache.commons.math3.exception.NumberIsTooSmallException",
+      "org.apache.commons.math3.exception.util.ExceptionContextProvider",
+      "org.apache.commons.math3.exception.util.Localizable",
+      "org.apache.commons.math3.Field",
+      "org.apache.commons.math3.FieldElement"
+    ],
+    "triggering_tests": [
+      "org.apache.commons.math3.complex.ComplexTest::testReciprocalZero"
+    ],
+    "dir_src_classes": "src/main/java",
+    "dir_src_tests": "src/test/java",
+    "target_rel_file": "src/main/java/org/apache/commons/math3/complex/Complex.java",
+    "enclosing_method": "reciprocal",
+    "enclosing_method_start": 299,
+    "enclosing_method_end": 321,
+    "raw_diff": "diff --git aa/src/main/java/org/apache/commons/math3/complex/Complex.java bb/src/main/java/org/apache/commons/math3/complex/Complex.java\nindex 22b23f2..ac8185b 100644\n--- aa/src/main/java/org/apache/commons/math3/complex/Complex.java\n+++ bb/src/main/java/org/apache/commons/math3/complex/Complex.java\n@@ -302,7 +302,7 @@ public class Complex implements FieldElement<Complex>, Serializable  {\n         }\n \n         if (real == 0.0 && imaginary == 0.0) {\n-            return NaN;\n+            return INF;\n         }\n \n         if (isInfinite) {",
+    "ast_edit_script": "File: src/main/java/org/apache/commons/math3/complex/Complex.java\nEnclosing Method: reciprocal\nAST Edit Operations (1):\n  1. UPDATE SimpleName: `NaN` -> `INF`",
+    "ast_action_count": 1,
+    "is_single_method_fix": true,
+    "enclosing_method_source": " 299 |     public Complex reciprocal() {\n 300 |         if (isNaN) {\n 301 |             return NaN;\n 302 |         }\n 303 | \n 304 |         if (real == 0.0 && imaginary == 0.0) {\n 305 |             return NaN;\n 306 |         }\n 307 | \n 308 |         if (isInfinite) {\n 309 |             return ZERO;\n 310 |         }\n 311 | \n 312 |         if (FastMath.abs(real) < FastMath.abs(imaginary)) {\n 313 |             double q = real / imaginary;\n 314 |             double scale = 1. / (real * q + imaginary);\n 315 |             return createComplex(scale * q, -scale);\n 316 |         } else {\n 317 |             double q = imaginary / real;\n 318 |             double scale = 1. / (imaginary * q + real);\n 319 |             return createComplex(scale, -scale * q);\n 320 |         }\n 321 |     }"
+  }
+]

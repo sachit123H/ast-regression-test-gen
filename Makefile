@@ -1,4 +1,4 @@
-.PHONY: test curate verify-isolation pilot run-all evaluate evaluate-pilot analyze sync-readme clean
+.PHONY: test curate verify-isolation pilot run-all evaluate evaluate-pilot analyze analyze-pilot sync-readme clean
 
 PYTHON ?= python3
 
@@ -24,12 +24,16 @@ evaluate-pilot:
 	$(PYTHON) -m src.evaluation.pipeline --config configs/pilot_65.yaml --workers 3
 
 analyze:
+	$(PYTHON) -m src.evaluation.stats_and_plots --config configs/experiment.yaml
+	$(PYTHON) scripts/update_readme_stats.py --summary docs/figures/statistical_summary.json --exclusion data/exclusion_log_clean.json --eval-meta data/results_rerun/evaluation_metadata.json
+
+analyze-pilot:
 	$(PYTHON) -m src.evaluation.stats_and_plots --config configs/pilot_65.yaml
 	$(PYTHON) -c "import shutil, pathlib; [shutil.copy2(p, pathlib.Path('docs/thesis') / p.name) for p in pathlib.Path('docs/figures').iterdir() if p.is_file()]"
-	$(PYTHON) scripts/update_readme_stats.py
+	$(PYTHON) scripts/update_readme_stats.py --summary docs/figures/statistical_summary.json --exclusion data/exclusion_log.json --eval-meta data/results/evaluation_metadata.json
 
 sync-readme:
-	$(PYTHON) scripts/update_readme_stats.py
+	$(PYTHON) scripts/update_readme_stats.py --summary docs/figures/statistical_summary.json --exclusion data/exclusion_log_clean.json --eval-meta data/results_rerun/evaluation_metadata.json
 
 clean:
 	rm -rf tmp/ .pytest_cache/ __pycache__/

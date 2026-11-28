@@ -99,8 +99,8 @@ def render_empirical_section(
 def update_readme(
     readme_path: Path = Path("README.md"),
     summary_path: Path = Path("docs/figures/statistical_summary.json"),
-    exclusion_path: Path = Path("data/exclusion_log.json"),
-    eval_meta_path: Path = Path("data/results/evaluation_metadata.json"),
+    exclusion_path: Path = Path("data/exclusion_log_clean.json"),
+    eval_meta_path: Path = Path("data/results_rerun/evaluation_metadata.json"),
 ) -> str:
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
     exclusion_log = json.loads(exclusion_path.read_text(encoding="utf-8"))
@@ -136,8 +136,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Sync README.md numbers from statistical_summary.json.")
     parser.add_argument("--readme", type=Path, default=Path("README.md"))
     parser.add_argument("--summary", type=Path, default=Path("docs/figures/statistical_summary.json"))
-    parser.add_argument("--exclusion", type=Path, default=Path("data/exclusion_log.json"))
-    parser.add_argument("--eval-meta", type=Path, default=Path("data/results/evaluation_metadata.json"))
+    parser.add_argument("--exclusion", type=Path, default=Path("data/exclusion_log_clean.json"))
+    parser.add_argument("--eval-meta", type=Path, default=Path("data/results_rerun/evaluation_metadata.json"))
     args = parser.parse_args()
     update_readme(args.readme, args.summary, args.exclusion, args.eval_meta)
     print(f"Updated {args.readme} from {args.summary}")

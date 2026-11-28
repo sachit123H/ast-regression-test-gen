@@ -4,6 +4,7 @@ import math
 import numpy as np
 
 from src.evaluation.fdg import ambiguity_groups, compute_fdg
+from src.evaluation.pipeline import evaluate_spectra_for_formula
 from src.evaluation.sbfl import (
     average_precision,
     compute_acc_at_n,
@@ -84,3 +85,49 @@ def test_average_precision_and_acc_at_n():
     acc = compute_acc_at_n([1, 2, 5, 12], n_values=[1, 3, 5, 10])
     assert acc == {1: 1, 3: 2, 5: 3, 10: 3}
     assert math.isclose(compute_map([0.45, 1.0]), 0.725, abs_tol=1e-6)
+
+
+def test_evaluate_spectra_for_formula_decomposes_all_metrics():
+    elements = ["e1", "e2", "e3", "e4", "e5"]
+    line_to_method = {e: f"C#{e}()" for e in elements}
+    faulty_methods = {"C#e3()"}
+    C_T = np.array(
+        [
+            [0, 0, 0, 0, 1],
+            [1, 1, 1, 1, 0],
+            [0, 0, 1, 1, 0],
+        ],
+        dtype=np.int64,
+    )
+    R_T = [1, 0, 0]
+    t_cand = [0, 0, 1, 0, 0]
+
+    och = evaluate_spectra_for_formula(
+        elements=elements,
+        baseline_matrix=C_T,
+        baseline_results=R_T,
+        candidate_vector=t_cand,
+        line_to_method=line_to_method,
+        faulty_methods=faulty_methods,
+        formula="ochiai",
+    )
+    assert och["baseline_rank"] == 2
+    assert och["augmented_rank"] == 1
+    assert och["delta_rank"] == 1
+    assert 0.0 < och["split"] <= 1.0
+    assert 0.0 <= och["cover"] <= 1.0
+    assert 0.0 < och["fdg"] <= 1.0
+
+    dst = evaluate_spectra_for_formula(
+        elements=elements,
+        baseline_matrix=C_T,
+        baseline_results=R_T,
+        candidate_vector=t_cand,
+        line_to_method=line_to_method,
+        faulty_methods=faulty_methods,
+        formula="dstar",
+        dstar_star=2,
+    )
+    assert dst["formula"] == "dstar"
+    assert dst["delta_rank"] == 1
+    assert 0.0 < dst["fdg"] <= 1.0

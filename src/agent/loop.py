@@ -20,9 +20,11 @@ from typing import Any, Dict, List, Optional
 from src.agent.llm_client import LLMClient
 from src.agent.prompts import (
     Condition,
+    NEUTRAL_TEST_CLASS_NAME,
     SYSTEM_PROMPT,
     TOOL_SCHEMAS,
     build_opening_prompt,
+    make_opaque_case_id,
 )
 from src.mcp.sandbox import PrefixSandbox, SandboxSecurityError, TestRunFeedback
 
@@ -61,6 +63,11 @@ class AgentTrialResult:
     final_java_source: str = ""
     final_prefix_failure_type: str = ""
     attempts: List[AttemptRecord] = field(default_factory=list)
+    transcript: List[Dict[str, Any]] = field(default_factory=list)
+    tool_call_log: List[Dict[str, Any]] = field(default_factory=list)
+    model_name: str = ""
+    opaque_case_id: str = ""
+    inline_enclosing_method: bool = True
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -105,9 +112,9 @@ def run_agentic_trial(
     """Execute one closed agentic BRT generation trial for `(bug, condition)`."""
     t0 = time.monotonic()
     bug_key = bug["bug_key"]
-    safe_key = bug_key.replace("-", "_")
+    opaque_case_id = make_opaque_case_id(bug_key)
     target_class_fqn = bug["modified_classes"][0]
-    suggested_class = f"AgentBRT_{safe_key}_{condition}_Test"
+    suggested_class = NEUTRAL_TEST_CLASS_NAME
     suggested_method = "testReproduceBug"
 
     enclosing_src = (
@@ -137,13 +144,14 @@ def run_agentic_trial(
     ]
 
     attempts: List[AttemptRecord] = []
+    tool_call_log: List[Dict[str, Any]] = []
     num_context_calls = 0
     total_prompt_tokens = 0
     total_completion_tokens = 0
     terminated_reason = "MAX_RETRIES_EXHAUSTED"
     max_steps = max_retries * max_tool_calls_per_retry
 
-    for _step in range(max_steps):
+    for step_idx in range(1, max_steps + 1):
         if len(attempts) >= max_retries:
             terminated_reason = "MAX_RETRIES_EXHAUSTED"
             break
@@ -199,6 +207,16 @@ def run_agentic_trial(
                 messages.append(
                     {"role": "tool", "tool_call_id": tc.id, "content": out}
                 )
+                tool_call_log.append(
+                    {
+                        "iteration": step_idx,
+                        "tool": "get_context",
+                        "args": dict(tc.arguments),
+                        "output_len": len(out),
+                        "output_preview": out[:2000],
+                        "output_full": out,
+                    }
+                )
 
             elif tc.name == "run_test":
                 pkg = str(tc.arguments.get("package_name") or "")
@@ -248,6 +266,21 @@ def run_agentic_trial(
                 messages.append(
                     {"role": "tool", "tool_call_id": tc.id, "content": fb_text}
                 )
+                tool_call_log.append(
+                    {
+                        "iteration": step_idx,
+                        "tool": "run_test",
+                        "args": {
+                            "package_name": pkg,
+                            "test_class_name": cls_name,
+                            "test_method_name": m_name,
+                            "java_source_len": len(java_src),
+                        },
+                        "output_len": len(fb_text),
+                        "output_preview": fb_text[:2000],
+                        "output_full": fb_text,
+                    }
+                )
 
                 # Proposal Sec. 4.2 stopping criterion: compiles AND fails on pre-fix
                 if fb.compiled and fb.passed is False and fb.failure_type != "TIMEOUT":
@@ -260,11 +293,22 @@ def run_agentic_trial(
                     stop_loop = True
                     break
             else:
+                unknown_msg = f"Unknown tool: {tc.name}"
                 messages.append(
                     {
                         "role": "tool",
                         "tool_call_id": tc.id,
-                        "content": f"Unknown tool: {tc.name}",
+                        "content": unknown_msg,
+                    }
+                )
+                tool_call_log.append(
+                    {
+                        "iteration": step_idx,
+                        "tool": tc.name,
+                        "args": dict(tc.arguments),
+                        "output_len": len(unknown_msg),
+                        "output_preview": unknown_msg[:2000],
+                        "output_full": unknown_msg,
                     }
                 )
 
@@ -290,4 +334,9 @@ def run_agentic_trial(
         final_java_source=last.java_source if last else "",
         final_prefix_failure_type=last.failure_type if last else "NO_ATTEMPT",
         attempts=attempts,
+        transcript=list(messages),
+        tool_call_log=tool_call_log,
+        model_name=llm.model,
+        opaque_case_id=opaque_case_id,
+        inline_enclosing_method=inline_enclosing_method,
     )

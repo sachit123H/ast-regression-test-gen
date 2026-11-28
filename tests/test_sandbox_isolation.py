@@ -73,8 +73,15 @@ def test_sandbox_blocks_traversal_and_triggering_tests(tmp_path: Path):
     # Triggering test method body was physically redacted while other test preserved
     redacted = (agent_dir / "src/test/java/pkg/BuggyTest.java").read_text(encoding="utf-8")
     assert "assertEquals(2" not in redacted
-    assert "REDACTED" in redacted
+    assert "REDACTED_TRIGGER_TEST" in redacted
     assert "testOther" in redacted
+
+    # Non-.java and hidden metadata files are rejected
+    (agent_dir / ".defects4j.config").write_text("pid=Lang\nvid=1b\n", encoding="utf-8")
+    with pytest.raises(SandboxSecurityError):
+        sandbox.get_context(".defects4j.config", 1, 10)
+    with pytest.raises(SandboxSecurityError):
+        sandbox.get_context("pom.xml", 1, 10)
 
 
 def test_redact_method_with_braces_in_strings_and_comments():
@@ -82,7 +89,7 @@ def test_redact_method_with_braces_in_strings_and_comments():
 public class ComplexTest {
     @Test(timeout = 1000)
     public void testTrigger() {
-        String s = "nested { brace } and \"quote\" }";
+        String s = "nested { brace } and \\"quote\\" }";
         char c = '}';
         // comment with { and }
         /* block comment
@@ -97,9 +104,14 @@ public class ComplexTest {
 }
 """
     redacted = _redact_java_method(source, "testTrigger")
-    assert "REDACTED" in redacted
+    assert "REDACTED_TRIGGER_TEST" in redacted
     assert "testPreserved" in redacted
     assert "assertTrue(true);" in redacted
     assert "nested { brace }" not in redacted
-    # Verify clean syntax remains
     assert redacted.count("{") == redacted.count("}")
+
+
+def test_redact_missing_method_raises_runtime_error():
+    source = "package demo;\npublic class EmptyTest { }\n"
+    with pytest.raises(RuntimeError, match="Failed to redact trigger method"):
+        _redact_java_method(source, "nonExistentTest", file_path="EmptyTest.java")

@@ -7,8 +7,8 @@
 
 paths:
   data_dir: "data"
-  curated_manifest: "data/curated_bugs_80.json"
-  exclusion_log: "data/exclusion_log_80.json"
+  curated_manifest: "data/curated_bugs_clean.json"
+  exclusion_log: "data/exclusion_log_clean.json"
   prefix_root: "tmp/prefix_workspaces"       # Agent MCP server operates ONLY here
   postfix_root: "tmp/postfix_workspaces"     # Evaluation harness ONLY (unreachable by agent)
   results_dir: "data/results_rerun"
@@ -33,18 +33,21 @@ dataset:
 agent:
   provider: "openai"
   model: "gpt-4o-2024-08-06"
-  temperature: 0.2                           # Non-zero temperature for 3-repeat variance estimation
+  temperature: 0.0
   max_tokens: 4096
   max_retries: 5
   max_tool_calls_per_retry: 6
   api_base_url: null
   inline_enclosing_method: true              # Prof. Yoo Nov 25 Q3: inline enclosing pre-fix method context
-  repeats: 3
+  repeats: 1
 
 evaluation:
   fdg_alpha: 0.5
   dstar_star: 2
   acc_n_values: [1, 3, 5, 10]
   strict_assertion_only: true                # Proposal Sec. 4.5 strict assertion validity primary
+  oracle_repeats: 2
   include_passing_baseline_tests: true
-  max_baseline_passing_tests: 25
+  fdg_use_full_relevant_suite: true
+  fdg_max_passing_tests: 50
+  fdg_suite_timeout_sec: 300

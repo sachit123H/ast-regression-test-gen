@@ -1,0 +1,49 @@
+# CS.91000 Graduation Research — 2-Bug End-to-End Smoke Test Configuration
+# Restricted to Lang-14 and Math-5 writing to data/results_smoke/
+
+paths:
+  data_dir: "data"
+  curated_manifest: "data/curated_bugs_smoke_2.json"
+  exclusion_log: "data/exclusion_log_clean.json"
+  prefix_root: "tmp/prefix_workspaces"
+  postfix_root: "tmp/postfix_workspaces"
+  results_dir: "data/results_smoke"
+  figures_dir: "docs/figures_smoke"
+
+tools:
+  defects4j_bin: "defects4j"
+  gumtree_bin: "gumtree"
+  gumtree_java_home: "/usr/lib/jvm/java-17-openjdk-amd64"
+  compile_timeout_sec: 180
+  test_timeout_sec: 180
+  coverage_timeout_sec: 240
+
+dataset:
+  projects: ["Lang", "Math"]
+  require_single_method_fix: true
+  min_viable_bugs: 2
+  max_bugs: 2
+  strip_triggering_tests: true
+  filter_ast_header_noise: true
+
+agent:
+  provider: "openai"
+  model: "gpt-4o-2024-08-06"
+  temperature: 0.0
+  max_tokens: 4096
+  max_retries: 5
+  max_tool_calls_per_retry: 6
+  api_base_url: null
+  inline_enclosing_method: true
+  repeats: 1
+
+evaluation:
+  fdg_alpha: 0.5
+  dstar_star: 2
+  acc_n_values: [1, 3, 5, 10]
+  strict_assertion_only: true
+  oracle_repeats: 2
+  include_passing_baseline_tests: true
+  fdg_use_full_relevant_suite: true
+  fdg_max_passing_tests: 50
+  fdg_suite_timeout_sec: 300

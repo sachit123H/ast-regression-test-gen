@@ -151,7 +151,7 @@ def strip_triggering_test_methods(
         redacted_files.append(rel_path)
         text = full_path.read_text(encoding="utf-8", errors="replace")
         for m_name in methods:
-            text = _redact_java_method(text, m_name)
+            text = _redact_java_method(text, m_name, file_path=str(full_path))
         full_path.write_text(text, encoding="utf-8")
 
     return redacted_files
@@ -209,24 +209,30 @@ def find_matching_brace(source: str, start_brace_idx: int) -> int:
     return -1
 
 
-def _redact_java_method(source: str, method_name: str) -> str:
-    """Replace the body of `method_name` with an empty placeholder while preserving syntax."""
+def _redact_java_method(
+    source: str, method_name: str, file_path: str = "<unknown>"
+) -> str:
+    """Replace the body of `method_name` with a fail-loud placeholder while preserving syntax."""
     pattern = re.compile(
-        rf"((?:@\w+(?:\([^)]*\))?\s*)*"
-        rf"(?:public|protected|private)?\s*(?:static\s+)?(?:<[\w,\s?]+>\s+)?void\s+{re.escape(method_name)}\s*\([^)]*\)"
-        rf"(?:\s*throws\s+[\w.,\s]+)?\s*)\{{",
+        rf"(?:@\w+(?:\([^)]*\))?\s*)*"
+        rf"(?:(?:public|protected|private|static|final|synchronized)\s+)*"
+        rf"(?:<[\w,\s?]+>\s+)?"
+        rf"(?:[\w\[\]<>.,?\s]+\s+)?\b{re.escape(method_name)}\s*\([^)]*\)"
+        rf"(?:\s*throws\s+[\w.,\s]+)?\s*\{{",
         re.MULTILINE,
     )
     match = pattern.search(source)
     if not match:
-        return source
-    start_brace = match.end() - 1
-    end_brace = find_matching_brace(source, start_brace)
-    if end_brace == -1:
-        return source
+        raise RuntimeError(f"Failed to redact trigger method {method_name} in {file_path}")
+    open_idx = match.end() - 1
+    close_idx = find_matching_brace(source, open_idx)
+    if close_idx == -1:
+        raise RuntimeError("Unbalanced braces during redaction")
 
-    replacement = f"{match.group(1)}{{\n        // [REDACTED: pre-existing triggering test isolated from agent]\n    }}"
-    return source[: match.start()] + replacement + source[end_brace + 1 :]
+    replacement = "{\n        // REDACTED_TRIGGER_TEST\n    }"
+    result = source[:open_idx] + replacement + source[close_idx + 1 :]
+    assert "REDACTED_TRIGGER_TEST" in result
+    return result
 
 
 def parse_enclosing_method_coverage(
@@ -385,8 +391,25 @@ class PrefixSandbox:
         start_line: int = 1,
         end_line: int = 200,
     ) -> str:
-        """Read a bounded slice of a source file strictly from the pre-fix checkout."""
+        """Read a bounded slice of a production Java source file strictly from the pre-fix checkout."""
         target = self._resolve_safe(rel_path)
+        resolved_rel = target.relative_to(self.root).as_posix()
+        if any(part.startswith(".") for part in Path(resolved_rel).parts):
+            raise SandboxSecurityError(
+                f"Access denied: hidden file or directory rejected: {rel_path!r}"
+            )
+        if target.suffix.lower() != ".java":
+            raise SandboxSecurityError(
+                f"Access denied: only .java source files may be read via get_context: {rel_path!r}"
+            )
+        test_prefix = self.dir_src_tests.strip("/")
+        if (
+            (test_prefix and (resolved_rel == test_prefix or resolved_rel.startswith(f"{test_prefix}/")))
+            or resolved_rel.startswith(("src/test/", "test/", "tests/"))
+        ):
+            raise SandboxSecurityError(
+                f"Access denied: test directory files are blocked in get_context: {rel_path!r}"
+            )
         if not target.exists() or not target.is_file():
             return f"File not found in pre-fix workspace: {rel_path}"
         lines = target.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -434,6 +457,8 @@ class PrefixSandbox:
             else f"{self.dir_src_tests}/{test_class_name}.java"
         )
         test_file = self._resolve_safe(rel_test_file)
+        if test_file.exists():
+            test_file.unlink()
         test_file.parent.mkdir(parents=True, exist_ok=True)
         test_file.write_text(java_source, encoding="utf-8")
 

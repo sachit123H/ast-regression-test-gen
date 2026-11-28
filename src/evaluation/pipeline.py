@@ -20,9 +20,11 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import csv
 from datetime import datetime, timezone
 import json
+import random
 import re
 import shutil
 import subprocess
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -84,18 +86,22 @@ def _measure_single_test_cobertura(
     return parse_cobertura_xml(cov_xml, relevant_classes=relevant_classes)
 
 
-def extract_relevant_passing_test_fqns(
+def extract_relevant_passing_test_fqns_with_total(
     prefix_work_dir: Path,
     dir_src_tests: str,
     triggering_tests: List[str],
     d4j_bin: str = "defects4j",
-    max_tests: int = 25,
+    max_tests: Optional[int] = None,
     is_chart: bool = False,
     target_class_fqn: str = "",
-) -> List[str]:
-    """Discover non-triggering test methods sampled across `tests.relevant` classes."""
-    if max_tests <= 0:
-        return []
+    seed: int = 42,
+) -> Tuple[List[str], int]:
+    """Discover non-triggering test methods across `tests.relevant` classes.
+
+    Returns (selected_fqns, total_available_count). If `max_tests` is None, returns all.
+    """
+    if max_tests is not None and max_tests <= 0:
+        return [], 0
     proc = subprocess.run(
         wrap_d4j_cmd([d4j_bin, "export", "-p", "tests.relevant", "-w", str(prefix_work_dir)], is_chart=is_chart),
         capture_output=True,
@@ -105,14 +111,14 @@ def extract_relevant_passing_test_fqns(
         env=get_d4j_env(),
     )
     if proc.returncode != 0:
-        return []
+        return [], 0
 
     trig_set = {t.strip() for t in triggering_tests}
     trig_classes = {t.split("::", 1)[0].strip() for t in triggering_tests if "::" in t}
     target_simple = target_class_fqn.split(".")[-1] if target_class_fqn else ""
 
     rel_classes = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
-    # Prioritize classes matching triggering test class or target class name, preserving stability
+
     def _class_priority(cls_fqn: str) -> Tuple[int, str]:
         if cls_fqn in trig_classes:
             return (0, cls_fqn)
@@ -126,14 +132,13 @@ def extract_relevant_passing_test_fqns(
         re.MULTILINE,
     )
 
-    per_class_methods: List[List[str]] = []
+    all_candidates: List[str] = []
     seen: Set[str] = set()
     for cls_fqn in ordered_classes:
         rel_test_file = prefix_work_dir / f"{dir_src_tests}/{cls_fqn.replace('.', '/')}.java"
         if not rel_test_file.exists():
             continue
         src = rel_test_file.read_text(encoding="utf-8", errors="replace")
-        bucket: List[str] = []
         for m in method_re.finditer(src):
             m_name = m.group(1)
             prefix_slice = src[max(0, m.start() - 40) : m.start()]
@@ -143,25 +148,38 @@ def extract_relevant_passing_test_fqns(
             if fqn in trig_set or fqn in seen:
                 continue
             seen.add(fqn)
-            bucket.append(fqn)
-        if bucket:
-            per_class_methods.append(bucket)
+            all_candidates.append(fqn)
 
-    # Round-robin across relevant test classes so baseline passing tests cover diverse modules
-    passing_candidates: List[str] = []
-    round_idx = 0
-    while len(passing_candidates) < max_tests:
-        progressed = False
-        for bucket in per_class_methods:
-            if round_idx < len(bucket):
-                passing_candidates.append(bucket[round_idx])
-                progressed = True
-                if len(passing_candidates) >= max_tests:
-                    break
-        if not progressed:
-            break
-        round_idx += 1
-    return passing_candidates
+    total_available = len(all_candidates)
+    if max_tests is None or total_available <= max_tests:
+        return all_candidates, total_available
+    rng = random.Random(seed)
+    sampled = rng.sample(all_candidates, max_tests)
+    return sampled, total_available
+
+
+def extract_relevant_passing_test_fqns(
+    prefix_work_dir: Path,
+    dir_src_tests: str,
+    triggering_tests: List[str],
+    d4j_bin: str = "defects4j",
+    max_tests: Optional[int] = 25,
+    is_chart: bool = False,
+    target_class_fqn: str = "",
+    seed: int = 42,
+) -> List[str]:
+    """Backwards-compatible wrapper returning only the selected passing test FQNs."""
+    selected, _ = extract_relevant_passing_test_fqns_with_total(
+        prefix_work_dir=prefix_work_dir,
+        dir_src_tests=dir_src_tests,
+        triggering_tests=triggering_tests,
+        d4j_bin=d4j_bin,
+        max_tests=max_tests,
+        is_chart=is_chart,
+        target_class_fqn=target_class_fqn,
+        seed=seed,
+    )
+    return selected
 
 
 def _is_test_passing_on_prefix(
@@ -267,6 +285,9 @@ def evaluate_spectra_for_formula(
         "fdg": fdg_res.fdg,
         "ag_before": fdg_res.num_ambiguity_groups_before,
         "ag_after": fdg_res.num_ambiguity_groups_after,
+        "baseline_rank": base_best,
+        "augmented_rank": aug_best,
+        "delta_rank": base_best - aug_best,
         "baseline_best_rank": base_best,
         "augmented_best_rank": aug_best,
         "rank_improvement": base_best - aug_best,
@@ -305,6 +326,29 @@ def _ensure_d4j_checkout(
     return True
 
 
+def _load_trial_for_condition(
+    trials_dir: Path, bug_key: str, cond: str
+) -> Optional[Dict[str, Any]]:
+    """Load trial JSON, preferring `{bug}__{cond}.json` and falling back to `__r1.json`."""
+    direct_path = trials_dir / f"{bug_key}__{cond}.json"
+    if direct_path.exists():
+        return json.loads(direct_path.read_text(encoding="utf-8"))
+    repeat_files = sorted(trials_dir.glob(f"{bug_key}__{cond}__r*.json"))
+    if not repeat_files:
+        return None
+    if len(repeat_files) > 1:
+        raise ValueError(
+            f"Multiple repeat trial files found for {bug_key} ({cond}): "
+            f"{[p.name for p in repeat_files]}; explicit repeat aggregation is required."
+        )
+    r1_path = trials_dir / f"{bug_key}__{cond}__r1.json"
+    if r1_path.exists():
+        return json.loads(r1_path.read_text(encoding="utf-8"))
+    raise ValueError(
+        f"Unexpected repeat trial filename for {bug_key} ({cond}): {repeat_files[0].name}"
+    )
+
+
 def _evaluate_single_bug(
     bug: Dict[str, Any],
     cfg: ExperimentConfig,
@@ -326,18 +370,23 @@ def _evaluate_single_bug(
     try:
         bug_trials: Dict[str, Dict[str, Any]] = {}
         for cond in ("raw_diff", "ast_edit"):
-            trial_path = trials_dir / f"{bug_key}__{cond}.json"
-            if trial_path.exists():
-                bug_trials[cond] = json.loads(trial_path.read_text(encoding="utf-8"))
+            loaded = _load_trial_for_condition(trials_dir, bug_key, cond)
+            if loaded is not None:
+                bug_trials[cond] = loaded
 
-        needs_postfix = any(
-            t.get("final_java_source") and t.get("terminated_reason") == "PREFIX_FAIL_REACHED"
+        has_candidate = any(
+            str(t.get("final_java_source") or "").strip()
             for t in bug_trials.values()
         )
-        if auto_checkout and needs_postfix and not post_dir.exists():
-            created_post = _ensure_d4j_checkout(
-                project, bug_id, "f", post_dir, d4j_bin=cfg.tools.defects4j_bin, is_chart=is_chart
-            )
+        if auto_checkout and has_candidate:
+            if not raw_pre_dir.exists():
+                created_pre = _ensure_d4j_checkout(
+                    project, bug_id, "b", raw_pre_dir, d4j_bin=cfg.tools.defects4j_bin, is_chart=is_chart
+                )
+            if not post_dir.exists():
+                created_post = _ensure_d4j_checkout(
+                    project, bug_id, "f", post_dir, d4j_bin=cfg.tools.defects4j_bin, is_chart=is_chart
+                )
 
         verdicts: Dict[str, Dict[str, Any]] = {}
         for cond in ("raw_diff", "ast_edit"):
@@ -347,20 +396,19 @@ def _evaluate_single_bug(
                 bug=bug,
                 trial=bug_trials[cond],
                 postfix_checkout_dir=post_dir,
+                prefix_checkout_dir=raw_pre_dir,
                 d4j_bin=cfg.tools.defects4j_bin,
                 compile_timeout=cfg.tools.compile_timeout_sec,
                 test_timeout=cfg.tools.test_timeout_sec,
+                oracle_repeats=cfg.evaluation.oracle_repeats,
+                strict_primary=cfg.evaluation.strict_assertion_only,
             )
             verdicts[cond] = verdict.to_dict()
 
         valid_conds = [
             c
             for c, v in verdicts.items()
-            if (
-                v["is_valid_strict_assertion"]
-                if cfg.evaluation.strict_assertion_only
-                else v["is_valid_libro"]
-            )
+            if v["valid_differential"]
         ]
 
         fdg_by_cond: Dict[str, Dict[str, Any]] = {}
@@ -386,17 +434,25 @@ def _evaluate_single_bug(
                         base_covs.append(cov)
                         base_results.append(0)
 
+                baseline_passing_total = 0
+                is_full_suite = bool(cfg.evaluation.fdg_use_full_relevant_suite)
                 if cfg.evaluation.include_passing_baseline_tests:
-                    pass_fqns = extract_relevant_passing_test_fqns(
+                    cap = None if cfg.evaluation.fdg_use_full_relevant_suite else cfg.evaluation.fdg_max_passing_tests
+                    pass_fqns, baseline_passing_total = extract_relevant_passing_test_fqns_with_total(
                         raw_pre_dir,
                         bug["dir_src_tests"],
                         bug["triggering_tests"],
                         d4j_bin=cfg.tools.defects4j_bin,
-                        max_tests=cfg.evaluation.max_baseline_passing_tests,
+                        max_tests=cap,
                         is_chart=is_chart,
                         target_class_fqn=bug["modified_classes"][0],
+                        seed=42,
                     )
+                    suite_t0 = time.monotonic()
                     for pfqn in pass_fqns:
+                        if (time.monotonic() - suite_t0) > cfg.evaluation.fdg_suite_timeout_sec:
+                            is_full_suite = False
+                            break
                         pcov = _measure_single_test_cobertura(
                             raw_pre_dir,
                             pfqn,
@@ -421,6 +477,10 @@ def _evaluate_single_bug(
                         method_end=int(bug.get("enclosing_method_end", 1)),
                     )
 
+                    n_fail = sum(1 for r in base_results if r == 0)
+                    n_pass = sum(1 for r in base_results if r == 1)
+                    if cap is not None and baseline_passing_total > cap:
+                        is_full_suite = False
                     stored_spectra: Dict[str, Any] = {
                         "bug_key": bug_key,
                         "elements": elements,
@@ -428,8 +488,12 @@ def _evaluate_single_bug(
                         "faulty_methods": sorted(faulty_methods),
                         "baseline_matrix": base_mat_list,
                         "baseline_results": base_results,
-                        "num_baseline_failing": sum(1 for r in base_results if r == 0),
-                        "num_baseline_passing": sum(1 for r in base_results if r == 1),
+                        "baseline_failing_tests_count": n_fail,
+                        "baseline_passing_tests_used": n_pass,
+                        "baseline_passing_tests_total": baseline_passing_total,
+                        "is_full_relevant_suite": is_full_suite and (n_pass >= baseline_passing_total or baseline_passing_total == 0),
+                        "num_baseline_failing": n_fail,
+                        "num_baseline_passing": n_pass,
                         "candidates": {},
                     }
 
@@ -578,8 +642,11 @@ def run_evaluation_pipeline(
             "fdg_alpha": cfg.evaluation.fdg_alpha,
             "dstar_star": cfg.evaluation.dstar_star,
             "strict_assertion_only": cfg.evaluation.strict_assertion_only,
+            "oracle_repeats": cfg.evaluation.oracle_repeats,
             "include_passing_baseline_tests": cfg.evaluation.include_passing_baseline_tests,
-            "max_baseline_passing_tests": cfg.evaluation.max_baseline_passing_tests,
+            "fdg_use_full_relevant_suite": cfg.evaluation.fdg_use_full_relevant_suite,
+            "fdg_max_passing_tests": cfg.evaluation.fdg_max_passing_tests,
+            "fdg_suite_timeout_sec": cfg.evaluation.fdg_suite_timeout_sec,
         },
     }
     (cfg.paths.results_dir / "evaluation_metadata.json").write_text(

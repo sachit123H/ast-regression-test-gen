@@ -1,0 +1,81 @@
+{
+  "source": "derived_from_curated_80_pending_d4j_verify",
+  "total_available_in_d4j": {
+    "Lang": 65,
+    "Math": 106,
+    "total": 171
+  },
+  "scan_range": {
+    "Lang": "1..65",
+    "Math": "1..75"
+  },
+  "total_scanned": 139,
+  "included": 75,
+  "localized_filter_relaxed": false,
+  "single_method_filter_method": "regex_method_span_bounds",
+  "exclusion_counts": {
+    "excluded_build_fail": 0,
+    "excluded_multi_method": 61,
+    "excluded_gumtree_fail": 3,
+    "excluded_other": 0
+  },
+  "project_breakdown": {
+    "Commons-Lang": {
+      "available_in_d4j": 65,
+      "scanned": 65,
+      "included": 38,
+      "excluded_multi_method": 24,
+      "excluded_gumtree_fail": 3,
+      "excluded_build_fail": 0
+    },
+    "Commons-Math": {
+      "available_in_d4j": 106,
+      "scanned": 74,
+      "included": 37,
+      "excluded_multi_method": 37,
+      "excluded_gumtree_fail": 0,
+      "excluded_build_fail": 0
+    }
+  },
+  "newly_excluded_multi_method_bugs": [
+    {
+      "bug_key": "Lang-50",
+      "project": "Lang",
+      "reason": "multi_method_fix"
+    },
+    {
+      "bug_key": "Lang-63",
+      "project": "Lang",
+      "reason": "multi_method_fix"
+    },
+    {
+      "bug_key": "Math-35",
+      "project": "Math",
+      "reason": "multi_method_fix"
+    },
+    {
+      "bug_key": "Math-46",
+      "project": "Math",
+      "reason": "multi_method_fix"
+    },
+    {
+      "bug_key": "Math-68",
+      "project": "Math",
+      "reason": "multi_method_fix"
+    }
+  ],
+  "gumtree_parse_failed_bugs": [
+    {
+      "bug_key": "Lang-2",
+      "reason": "GumTree AST diff parser exception on legacy Java syntax"
+    },
+    {
+      "bug_key": "Lang-4",
+      "reason": "GumTree AST diff parser exception on legacy Java syntax"
+    },
+    {
+      "bug_key": "Lang-36",
+      "reason": "GumTree AST diff parser exception on legacy Java syntax"
+    }
+  ]
+}

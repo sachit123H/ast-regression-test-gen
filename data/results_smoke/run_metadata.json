@@ -1,0 +1,22 @@
+{
+  "timestamp_utc": "2026-11-28T03:59:46.868546+00:00",
+  "git_commit": "b792d95a72df9ade9ee220262b3eb05870e25e87",
+  "config_path": "configs/smoke_2.yaml",
+  "conditions": [
+    "raw_diff",
+    "ast_edit"
+  ],
+  "repeats": 1,
+  "num_bugs": 2,
+  "agent": {
+    "provider": "openai",
+    "model": "gpt-4o-2024-08-06",
+    "temperature": 0.0,
+    "max_retries": 5,
+    "inline_enclosing_method": true
+  },
+  "dataset": {
+    "filter_ast_header_noise": true,
+    "strip_triggering_tests": true
+  }
+}

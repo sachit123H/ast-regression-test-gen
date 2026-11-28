@@ -1,8 +1,10 @@
 """Unit tests for Cobertura XML parsing and JUnit failure classification."""
 
 from pathlib import Path
+from types import SimpleNamespace
 
 from src.evaluation.cobertura_parser import build_coverage_matrix, parse_cobertura_xml
+from src.evaluation.oracle import evaluate_differential_oracle
 from src.evaluation.pipeline import _find_faulty_methods
 from src.mcp.sandbox import classify_junit_failure, parse_enclosing_method_coverage
 
@@ -102,3 +104,141 @@ def test_find_faulty_methods_constructor_and_fallback():
     # Line-range fallback matching
     matched3 = _find_faulty_methods("org.demo.Fraction", "unknownName", line_to_method, 10, 12)
     assert "org.demo.Fraction#<init>(D)V" in matched3
+
+
+def _make_oracle_bug_and_dirs(tmp_path: Path):
+    pre_dir = tmp_path / "pre"
+    post_dir = tmp_path / "post"
+    (pre_dir / "src/test/java/org/apache/commons/lang3").mkdir(parents=True)
+    (post_dir / "src/test/java/org/apache/commons/lang3").mkdir(parents=True)
+    bug = {
+        "bug_key": "Lang-14",
+        "project": "Lang",
+        "modified_classes": ["org.apache.commons.lang3.StringUtils"],
+        "dir_src_tests": "src/test/java",
+        "target_rel_file": "src/main/java/org/apache/commons/lang3/StringUtils.java",
+    }
+    trial = {
+        "condition": "raw_diff",
+        "final_package_name": "org.apache.commons.lang3",
+        "final_test_class_name": "AgentGeneratedBRTTest",
+        "final_test_method_name": "testReproduceBug",
+        "final_java_source": "package org.apache.commons.lang3; public class AgentGeneratedBRTTest {}",
+        "final_prefix_failure_type": "ASSERTION_FAILURE",
+        "terminated_reason": "PREFIX_FAIL_REACHED",
+    }
+    return bug, trial, pre_dir, post_dir
+
+
+def test_oracle_ignores_agent_label_when_harness_prefix_passes(tmp_path: Path, monkeypatch):
+    bug, trial, pre_dir, post_dir = _make_oracle_bug_and_dirs(tmp_path)
+
+    def fake_run(cmd, cwd=None, **kwargs):
+        if "compile" in cmd:
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        return SimpleNamespace(returncode=0, stdout="Failing tests: 0\n", stderr="")
+
+    monkeypatch.setattr("src.evaluation.oracle.subprocess.run", fake_run)
+    verdict = evaluate_differential_oracle(
+        bug=bug,
+        trial=trial,
+        postfix_checkout_dir=post_dir,
+        prefix_checkout_dir=pre_dir,
+        oracle_repeats=2,
+    )
+    assert verdict.classification == "PREFIX_PASS"
+    assert verdict.valid is False
+    assert verdict.valid_strict is False
+    assert verdict.valid_differential is False
+    assert verdict.harness_prefix_runs == ["pass", "pass"]
+
+
+def test_oracle_rejects_flaky_prefix_runs(tmp_path: Path, monkeypatch):
+    bug, trial, pre_dir, post_dir = _make_oracle_bug_and_dirs(tmp_path)
+    pre_calls = {"n": 0}
+
+    def fake_run(cmd, cwd=None, **kwargs):
+        if "compile" in cmd:
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        if "pre" in str(cwd):
+            pre_calls["n"] += 1
+            if pre_calls["n"] == 1:
+                (Path(cwd) / "failing_tests").write_text(
+                    "--- org.apache.commons.lang3.AgentGeneratedBRTTest::testReproduceBug\n"
+                    "junit.framework.AssertionFailedError: expected:<true> but was:<false>\n"
+                    "\tat org.apache.commons.lang3.AgentGeneratedBRTTest.testReproduceBug(AgentGeneratedBRTTest.java:10)\n",
+                    encoding="utf-8",
+                )
+                return SimpleNamespace(returncode=1, stdout="Failing tests: 1\n", stderr="")
+            return SimpleNamespace(returncode=0, stdout="Failing tests: 0\n", stderr="")
+        return SimpleNamespace(returncode=0, stdout="Failing tests: 0\n", stderr="")
+
+    monkeypatch.setattr("src.evaluation.oracle.subprocess.run", fake_run)
+    verdict = evaluate_differential_oracle(
+        bug=bug,
+        trial=trial,
+        postfix_checkout_dir=post_dir,
+        prefix_checkout_dir=pre_dir,
+        oracle_repeats=2,
+    )
+    assert verdict.is_flaky is True
+    assert verdict.harness_prefix_runs == ["fail", "pass"]
+    assert verdict.valid is False
+    assert verdict.valid_strict is False
+    assert verdict.valid_differential is False
+
+
+def test_oracle_classifies_sut_runtime_exception_vs_test_setup_error(tmp_path: Path, monkeypatch):
+    bug, trial, pre_dir, post_dir = _make_oracle_bug_and_dirs(tmp_path)
+
+    def fake_sut_exc(cmd, cwd=None, **kwargs):
+        if "compile" in cmd:
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        if "pre" in str(cwd):
+            (Path(cwd) / "failing_tests").write_text(
+                "--- org.apache.commons.lang3.AgentGeneratedBRTTest::testReproduceBug\n"
+                "java.lang.StringIndexOutOfBoundsException: String index out of range: 5\n"
+                "\tat java.lang.String.charAt(String.java:658)\n"
+                "\tat org.apache.commons.lang3.StringUtils.equals(StringUtils.java:120)\n"
+                "\tat org.apache.commons.lang3.AgentGeneratedBRTTest.testReproduceBug(AgentGeneratedBRTTest.java:12)\n",
+                encoding="utf-8",
+            )
+            return SimpleNamespace(returncode=1, stdout="Failing tests: 1\n", stderr="")
+        return SimpleNamespace(returncode=0, stdout="Failing tests: 0\n", stderr="")
+
+    monkeypatch.setattr("src.evaluation.oracle.subprocess.run", fake_sut_exc)
+    v_sut = evaluate_differential_oracle(
+        bug=bug,
+        trial=trial,
+        postfix_checkout_dir=post_dir,
+        prefix_checkout_dir=pre_dir,
+        oracle_repeats=2,
+    )
+    assert v_sut.harness_prefix_failure_type == "sut_runtime_exception"
+    assert v_sut.valid_strict is False
+    assert v_sut.valid_differential is True
+
+    def fake_setup_err(cmd, cwd=None, **kwargs):
+        if "compile" in cmd:
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        if "pre" in str(cwd):
+            (Path(cwd) / "failing_tests").write_text(
+                "--- org.apache.commons.lang3.AgentGeneratedBRTTest::testReproduceBug\n"
+                "java.lang.NullPointerException: null in test setup\n"
+                "\tat org.apache.commons.lang3.AgentGeneratedBRTTest.testReproduceBug(AgentGeneratedBRTTest.java:8)\n",
+                encoding="utf-8",
+            )
+            return SimpleNamespace(returncode=1, stdout="Failing tests: 1\n", stderr="")
+        return SimpleNamespace(returncode=0, stdout="Failing tests: 0\n", stderr="")
+
+    monkeypatch.setattr("src.evaluation.oracle.subprocess.run", fake_setup_err)
+    v_setup = evaluate_differential_oracle(
+        bug=bug,
+        trial=trial,
+        postfix_checkout_dir=post_dir,
+        prefix_checkout_dir=pre_dir,
+        oracle_repeats=2,
+    )
+    assert v_setup.harness_prefix_failure_type == "test_setup_error"
+    assert v_setup.valid_strict is False
+    assert v_setup.valid_differential is False

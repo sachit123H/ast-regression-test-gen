@@ -71,8 +71,12 @@ class EvaluationConfig:
     dstar_star: int = 2
     acc_n_values: List[int] = field(default_factory=lambda: [1, 3, 5, 10])
     strict_assertion_only: bool = False
+    oracle_repeats: int = 2
     include_passing_baseline_tests: bool = True
     max_baseline_passing_tests: int = 25
+    fdg_use_full_relevant_suite: bool = True
+    fdg_max_passing_tests: int = 50
+    fdg_suite_timeout_sec: int = 300
 
 
 @dataclass

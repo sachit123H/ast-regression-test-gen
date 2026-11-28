@@ -26,12 +26,27 @@ from scipy import stats
 from src.config import ExperimentConfig
 
 
+def wilson_ci(k: int, n: int, z: float = 1.959963984540054) -> Tuple[float, float]:
+    """Compute 95% Wilson score confidence interval for a binomial proportion."""
+    if n <= 0:
+        return (0.0, 0.0)
+    p = k / n
+    denom = 1.0 + (z * z) / n
+    center = (p + (z * z) / (2.0 * n)) / denom
+    half = (z * float(np.sqrt((p * (1.0 - p) + (z * z) / (4.0 * n)) / n))) / denom
+    return (round(max(0.0, center - half), 4), round(min(1.0, center + half), 4))
+
+
 def mcnemar_exact(raw_valid: Sequence[bool], ast_valid: Sequence[bool]) -> Dict[str, Any]:
-    """Exact two-sided McNemar test on paired binary outcomes."""
+    """Exact two-sided McNemar test on paired binary outcomes with Wilson 95% CIs."""
+    n_total = len(raw_valid)
     both_valid = sum(1 for r, a in zip(raw_valid, ast_valid) if r and a)
     raw_only = sum(1 for r, a in zip(raw_valid, ast_valid) if r and not a)
     ast_only = sum(1 for r, a in zip(raw_valid, ast_valid) if not r and a)
     both_invalid = sum(1 for r, a in zip(raw_valid, ast_valid) if not r and not a)
+
+    raw_total_valid = both_valid + raw_only
+    ast_total_valid = both_valid + ast_only
 
     discordant = raw_only + ast_only
     if discordant == 0:
@@ -40,13 +55,21 @@ def mcnemar_exact(raw_valid: Sequence[bool], ast_valid: Sequence[bool]) -> Dict[
         p_val = float(stats.binomtest(min(raw_only, ast_only), discordant, 0.5).pvalue)
 
     return {
-        "n_total": len(raw_valid),
+        "n_total": n_total,
+        "total_bugs": n_total,
+        "raw_valid": raw_total_valid,
+        "ast_valid": ast_total_valid,
         "both_valid": both_valid,
+        "raw_only": raw_only,
+        "ast_only": ast_only,
+        "neither_valid": both_invalid,
         "raw_only_valid": raw_only,
         "ast_only_valid": ast_only,
         "both_invalid": both_invalid,
-        "raw_rate": round((both_valid + raw_only) / max(1, len(raw_valid)), 4),
-        "ast_rate": round((both_valid + ast_only) / max(1, len(raw_valid)), 4),
+        "raw_rate": round(raw_total_valid / max(1, n_total), 4),
+        "ast_rate": round(ast_total_valid / max(1, n_total), 4),
+        "raw_ci_95": list(wilson_ci(raw_total_valid, n_total)),
+        "ast_ci_95": list(wilson_ci(ast_total_valid, n_total)),
         "p_value": round(p_val, 6),
     }
 
@@ -155,12 +178,18 @@ def compute_bca_bootstrap_ci(
     alpha: float = 0.05,
     seed: int = 42,
 ) -> Dict[str, Any]:
-    """Compute 95% BCa bootstrap confidence interval for mean paired difference."""
+    """Compute 95% BCa bootstrap confidence interval for mean paired difference (AST - Raw)."""
     r = np.asarray(raw_vals, dtype=np.float64)
     a = np.asarray(ast_vals, dtype=np.float64)
     diffs = a - r
-    if len(diffs) < 2:
-        return {"ci_low": 0.0, "ci_high": 0.0}
+    if len(diffs) < 2 or np.allclose(diffs, diffs[0]):
+        val = round(float(diffs[0]), 6) if len(diffs) >= 1 else 0.0
+        return {
+            "confidence_level": 1.0 - alpha,
+            "ci_low": val,
+            "ci_high": val,
+            "n_resamples": n_resamples,
+        }
 
     res = stats.bootstrap(
         (diffs,),
@@ -170,10 +199,24 @@ def compute_bca_bootstrap_ci(
         method="BCa",
         random_state=seed,
     )
+    low = float(res.confidence_interval.low)
+    high = float(res.confidence_interval.high)
+    if np.isnan(low) or np.isnan(high):
+        # Fallback to percentile if BCa acceleration is degenerate
+        res_p = stats.bootstrap(
+            (diffs,),
+            np.mean,
+            n_resamples=n_resamples,
+            confidence_level=1.0 - alpha,
+            method="percentile",
+            random_state=seed,
+        )
+        low = float(res_p.confidence_interval.low)
+        high = float(res_p.confidence_interval.high)
     return {
         "confidence_level": 1.0 - alpha,
-        "ci_low": round(float(res.confidence_interval.low), 6),
-        "ci_high": round(float(res.confidence_interval.high), 6),
+        "ci_low": round(low, 6),
+        "ci_high": round(high, 6),
         "n_resamples": n_resamples,
     }
 
@@ -195,12 +238,12 @@ def paired_wilcoxon_summary(
     raw_vals: Sequence[float],
     ast_vals: Sequence[float],
 ) -> Dict[str, Any]:
-    """Run paired Wilcoxon signed-rank test + Vargha-Delaney A12 + descriptive stats."""
+    """Run paired Wilcoxon signed-rank test + rank-biserial + A12 + BCa 95% CI + descriptive stats."""
     r = np.asarray(raw_vals, dtype=np.float64)
     a = np.asarray(ast_vals, dtype=np.float64)
     n = int(len(r))
     if n == 0:
-        return {"n_paired": 0, "p_value": 1.0, "a12": 0.5}
+        return {"n_paired": 0, "p_value": 1.0, "a12": 0.5, "rank_biserial": 0.0, "bca_ci_95": [0.0, 0.0]}
 
     diffs = a - r
     n_exact_ties = int(np.sum(np.isclose(diffs, 0.0, atol=1e-9)))
@@ -208,21 +251,39 @@ def paired_wilcoxon_summary(
     n_neg = int(np.sum(diffs < -1e-9))
 
     if np.allclose(diffs, 0.0):
-        stat, p_val = 0.0, 1.0
+        stat, p_val, rank_biserial = 0.0, 1.0, 0.0
     else:
         res = stats.wilcoxon(a, r, zero_method="wilcox", alternative="two-sided")
         stat, p_val = float(res.statistic), float(res.pvalue)
+        nz = diffs[~np.isclose(diffs, 0.0, atol=1e-9)]
+        n_nz = len(nz)
+        total_rank_sum = n_nz * (n_nz + 1) / 2.0
+        ranks_abs = stats.rankdata(np.abs(nz))
+        w_pos = float(np.sum(ranks_abs[nz > 0]))
+        w_neg = float(np.sum(ranks_abs[nz < 0]))
+        rank_biserial = (w_pos - w_neg) / total_rank_sum if total_rank_sum > 0 else 0.0
+
+    bca = compute_bca_bootstrap_ci(r.tolist(), a.tolist(), n_resamples=10000, alpha=0.05, seed=42)
+    raw_iqr = float(np.percentile(r, 75) - np.percentile(r, 25))
+    ast_iqr = float(np.percentile(a, 75) - np.percentile(a, 25))
 
     return {
         "n_paired": n,
         "raw_mean": round(float(np.mean(r)), 4),
         "raw_median": round(float(np.median(r)), 4),
+        "raw_sd": round(float(np.std(r, ddof=1)) if n > 1 else 0.0, 4),
+        "raw_iqr": round(raw_iqr, 4),
         "ast_mean": round(float(np.mean(a)), 4),
         "ast_median": round(float(np.median(a)), 4),
+        "ast_sd": round(float(np.std(a, ddof=1)) if n > 1 else 0.0, 4),
+        "ast_iqr": round(ast_iqr, 4),
         "mean_diff_ast_minus_raw": round(float(np.mean(diffs)), 4),
+        "median_diff_ast_minus_raw": round(float(np.median(diffs)), 4),
         "wilcoxon_stat": round(stat, 4),
         "p_value": round(p_val, 6),
+        "rank_biserial": round(rank_biserial, 4),
         "a12": round(vargha_delaney_a12(a.tolist(), r.tolist()), 4),
+        "bca_ci_95": [bca["ci_low"], bca["ci_high"]],
         "n_exact_ties": n_exact_ties,
         "n_positive_diffs": n_pos,
         "n_negative_diffs": n_neg,
@@ -259,9 +320,13 @@ def analyze_evaluation_records(
 
     def _collect_paired_fdg(strict_only: bool) -> Dict[str, Any]:
         p_ochiai_raw, p_ochiai_ast = [], []
+        p_split_raw, p_split_ast = [], []
+        p_cover_raw, p_cover_ast = [], []
         p_dstar_raw, p_dstar_ast = [], []
         p_dap_raw, p_dap_ast = [], []
+        p_drank_raw, p_drank_ast = [], []
         b_ranks, r_ranks, a_ranks = [], [], []
+        b_aps, r_aps, a_aps = [], [], []
         paired_bugs: List[str] = []
 
         for r in eval_records:
@@ -282,19 +347,35 @@ def analyze_evaluation_records(
                     paired_bugs.append(str(r.get("bug_key", "")))
                     p_ochiai_raw.append(float(rd["ochiai"]["fdg"]))
                     p_ochiai_ast.append(float(ad["ochiai"]["fdg"]))
+                    p_split_raw.append(float(rd["ochiai"].get("split", 0.0)))
+                    p_split_ast.append(float(ad["ochiai"].get("split", 0.0)))
+                    p_cover_raw.append(float(rd["ochiai"].get("cover", 0.0)))
+                    p_cover_ast.append(float(ad["ochiai"].get("cover", 0.0)))
                     p_dap_raw.append(float(rd["ochiai"]["delta_ap"]))
                     p_dap_ast.append(float(ad["ochiai"]["delta_ap"]))
+                    if "baseline_ap" in rd["ochiai"]:
+                        b_aps.append(float(rd["ochiai"]["baseline_ap"]))
+                        r_aps.append(float(rd["ochiai"]["augmented_ap"]))
+                        a_aps.append(float(ad["ochiai"]["augmented_ap"]))
                     if "augmented_best_rank" in rd["ochiai"]:
-                        b_ranks.append(int(rd["ochiai"].get("baseline_best_rank", 999)))
-                        r_ranks.append(int(rd["ochiai"]["augmented_best_rank"]))
-                        a_ranks.append(int(ad["ochiai"]["augmented_best_rank"]))
+                        br = int(rd["ochiai"].get("baseline_best_rank", 999))
+                        rr = int(rd["ochiai"]["augmented_best_rank"])
+                        ar = int(ad["ochiai"]["augmented_best_rank"])
+                        b_ranks.append(br)
+                        r_ranks.append(rr)
+                        a_ranks.append(ar)
+                        p_drank_raw.append(float(br - rr))
+                        p_drank_ast.append(float(br - ar))
                 if "dstar" in rd and "dstar" in ad:
                     p_dstar_raw.append(float(rd["dstar"]["fdg"]))
                     p_dstar_ast.append(float(ad["dstar"]["fdg"]))
 
         ochiai_sum = paired_wilcoxon_summary(p_ochiai_raw, p_ochiai_ast)
+        split_sum = paired_wilcoxon_summary(p_split_raw, p_split_ast)
+        cover_sum = paired_wilcoxon_summary(p_cover_raw, p_cover_ast)
         dstar_sum = paired_wilcoxon_summary(p_dstar_raw, p_dstar_ast)
         dap_sum = paired_wilcoxon_summary(p_dap_raw, p_dap_ast)
+        drank_sum = paired_wilcoxon_summary(p_drank_raw, p_drank_ast)
         sign_sum = compute_exact_sign_test(p_ochiai_raw, p_ochiai_ast)
 
         n_values = [1, 3, 5, 10]
@@ -310,6 +391,13 @@ def analyze_evaluation_records(
                 }
                 for n in n_values
             }
+        map_sum: Dict[str, Any] = {}
+        if b_aps:
+            map_sum = {
+                "baseline": round(float(np.mean(b_aps)), 4),
+                "raw_diff": round(float(np.mean(r_aps)), 4),
+                "ast_edit": round(float(np.mean(a_aps)), 4),
+            }
 
         return {
             "paired_bugs": paired_bugs,
@@ -318,10 +406,14 @@ def analyze_evaluation_records(
             "dstar_raw_vals": p_dstar_raw,
             "dstar_ast_vals": p_dstar_ast,
             "ochiai": ochiai_sum,
+            "split_ochiai": split_sum,
+            "cover_ochiai": cover_sum,
             "dstar": dstar_sum,
             "delta_ap": dap_sum,
+            "delta_rank_ochiai": drank_sum,
             "sign_test": sign_sum,
             "acc_at_n": acc_sum,
+            "map": map_sum,
         }
 
     # Primary RQ2: strict assertion-only paired subset; fallback to LIBRO only if strict has 0 spectra
@@ -330,10 +422,14 @@ def analyze_evaluation_records(
     primary_paired = paired_strict if paired_strict["ochiai"]["n_paired"] > 0 else paired_libro
 
     rq2_ochiai = primary_paired["ochiai"]
+    rq2_split_ochiai = primary_paired["split_ochiai"]
+    rq2_cover_ochiai = primary_paired["cover_ochiai"]
     rq2_dstar = primary_paired["dstar"]
     rq2_delta_ap = primary_paired["delta_ap"]
+    rq2_delta_rank = primary_paired["delta_rank_ochiai"]
     sign_test_ochiai = primary_paired["sign_test"]
     acc_summary = primary_paired["acc_at_n"]
+    map_summary = primary_paired["map"]
 
     # Global / Intention-To-Treat Expected FDG (E[FDG]) across all evaluated bugs
     expected_fdg_raw_strict, expected_fdg_ast_strict = [], []
@@ -413,60 +509,81 @@ def analyze_evaluation_records(
 
     summary = {
         "rq1_strict_assertion_validity": rq1_strict,
+        "rq1_valid_differential": rq1_libro,
         "rq1_libro_validity": rq1_libro,
         "rq1_by_project_strict": rq1_by_project_strict,
         "rq1_by_project": rq1_by_project,
         "rq1_failure_modes": rq1_failure_modes,
         "rq2_fdg_ochiai_paired": rq2_ochiai,
+        "rq2_split_ochiai_paired": rq2_split_ochiai,
+        "rq2_cover_ochiai_paired": rq2_cover_ochiai,
         "rq2_fdg_dstar_paired": rq2_dstar,
         "rq2_delta_ap_ochiai_paired": rq2_delta_ap,
+        "rq2_delta_rank_ochiai_paired": rq2_delta_rank,
         "rq2_sign_test_ochiai": sign_test_ochiai,
         "rq2_acc_at_n": acc_summary,
+        "rq2_map": map_summary,
         "rq2_paired_bugs_strict": paired_strict["paired_bugs"],
         "rq2_fdg_ochiai_paired_libro": paired_libro["ochiai"],
         "rq2_fdg_dstar_paired_libro": paired_libro["dstar"],
         "rq2_delta_ap_ochiai_paired_libro": paired_libro["delta_ap"],
         "rq2_sign_test_ochiai_libro": paired_libro["sign_test"],
         "rq2_acc_at_n_libro": paired_libro["acc_at_n"],
+        "composite_end_to_end_e_fdg": {
+            "note": "Dominated by RQ1 validity rate; not an independent localization significance test",
+            "strict": rq2_expected_fdg_strict,
+            "differential": rq2_expected_fdg_libro,
+        },
         "rq2_expected_fdg_global": rq2_expected_fdg_strict,
         "rq2_expected_fdg_global_libro": rq2_expected_fdg_libro,
         "rq3_efficiency": rq3_efficiency,
     }
 
-    # Write LaTeX Table for RQ1 (Strict Assertion-Only PRIMARY, LIBRO secondary)
+    # Write LaTeX Table for RQ1 (Strict Assertion-Only PRIMARY, Differential secondary)
+    raw_ci_s = rq1_strict.get("raw_ci_95", [0.0, 0.0])
+    ast_ci_s = rq1_strict.get("ast_ci_95", [0.0, 0.0])
+    raw_ci_l = rq1_libro.get("raw_ci_95", [0.0, 0.0])
+    ast_ci_l = rq1_libro.get("ast_ci_95", [0.0, 0.0])
     latex_rq1 = rf"""\begin{{table}}[t]
 \centering
 \caption{{RQ1: Bug-Reproducing Test Validity --- Raw Diff (Control) vs. AST Edit Script (Treatment), $N={rq1_strict['n_total']}$.}}
 \label{{tab:rq1_validity}}
 \begin{{tabular}}{{lrrrr}}
 \toprule
-Validity Criterion & Raw Diff & AST Edit Script & Both Valid & McNemar $p$ \\
+Validity Criterion & Raw Diff (95\% CI) & AST Edit Script (95\% CI) & Both Valid & McNemar $p$ \\
 \midrule
-Strict Assertion-Only (Primary) & {rq1_strict['raw_rate']*100:.1f}\% & {rq1_strict['ast_rate']*100:.1f}\% & {rq1_strict['both_valid']} & {rq1_strict['p_value']:.4f} \\
-LIBRO Fail/Pass (Secondary) & {rq1_libro['raw_rate']*100:.1f}\% & {rq1_libro['ast_rate']*100:.1f}\% & {rq1_libro['both_valid']} & {rq1_libro['p_value']:.4f} \\
+Strict Assertion-Only (Primary) & {rq1_strict['raw_rate']*100:.1f}\% [{raw_ci_s[0]*100:.1f}, {raw_ci_s[1]*100:.1f}] & {rq1_strict['ast_rate']*100:.1f}\% [{ast_ci_s[0]*100:.1f}, {ast_ci_s[1]*100:.1f}] & {rq1_strict['both_valid']} & {rq1_strict['p_value']:.4f} \\
+Differential Fail/Pass (Secondary) & {rq1_libro['raw_rate']*100:.1f}\% [{raw_ci_l[0]*100:.1f}, {raw_ci_l[1]*100:.1f}] & {rq1_libro['ast_rate']*100:.1f}\% [{ast_ci_l[0]*100:.1f}, {ast_ci_l[1]*100:.1f}] & {rq1_libro['both_valid']} & {rq1_libro['p_value']:.4f} \\
 \bottomrule
 \end{{tabular}}
 \end{{table}}
 """
     (figures_dir / "table_rq1.tex").write_text(latex_rq1, encoding="utf-8")
 
-    # Write LaTeX Table for RQ2 (with simple paired counts, Wilcoxon, A12)
+    # Write LaTeX Table for RQ2 (with Split, Cover, DeltaRank, Wilcoxon, rank-biserial, BCa 95% CI)
     paired_counts_str = (
         f"{sign_test_ochiai['n_positive_ast']}/{sign_test_ochiai['n_exact_ties']}/{sign_test_ochiai['n_negative_raw']}"
     )
+    def _ci_str(d: Dict[str, Any]) -> str:
+        ci = d.get("bca_ci_95", [0.0, 0.0])
+        return f"[{ci[0]:+.4f}, {ci[1]:+.4f}]"
+
     latex_rq2 = rf"""\begin{{table}}[t]
 \centering
 \small
-\caption{{RQ2: Paired Fault Diagnosability Gain (FDG, $\alpha=0.5$) and $\Delta$AP over Strict-Valid Paired Subset ($N_{{\text{{paired}}}}={rq2_ochiai['n_paired']}$; AST wins/ties/raw wins = {paired_counts_str}).}}
+\caption{{RQ2: Paired Fault Diagnosability Gain (FDG, $\alpha=0.5$), Split, Cover, $\Delta\text{{Rank}}$, and $\Delta$AP over Strict-Valid Paired Subset ($N_{{\text{{paired}}}}={rq2_ochiai['n_paired']}$; AST wins/ties/raw wins = {paired_counts_str}).}}
 \label{{tab:rq2_fdg}}
 \resizebox{{\columnwidth}}{{!}}{{%
-\begin{{tabular}}{{lrrrrr}}
+\begin{{tabular}}{{lrrrrrr}}
 \toprule
-Metric & Raw Diff Mean & AST Edit Mean & $\Delta$ (AST$-$Raw) & Wilcoxon $p$ & $\hat{{A}}_{{12}}$ \\
+Metric & Raw Mean & AST Mean & $\Delta$ (AST$-$Raw) & BCa 95\% CI & Wilcoxon $p$ & $r_{{\text{{rb}}}}$ \\
 \midrule
-FDG (Ochiai, primary) & {rq2_ochiai.get('raw_mean', 0):.4f} & {rq2_ochiai.get('ast_mean', 0):.4f} & {rq2_ochiai.get('mean_diff_ast_minus_raw', 0):+.4f} & {rq2_ochiai['p_value']:.4f} & {rq2_ochiai['a12']:.3f} \\
-FDG (DStar, $*=2$) & {rq2_dstar.get('raw_mean', 0):.4f} & {rq2_dstar.get('ast_mean', 0):.4f} & {rq2_dstar.get('mean_diff_ast_minus_raw', 0):+.4f} & {rq2_dstar['p_value']:.4f} & {rq2_dstar['a12']:.3f} \\
-$\Delta$AP (Ochiai) & {rq2_delta_ap.get('raw_mean', 0):+.4f} & {rq2_delta_ap.get('ast_mean', 0):+.4f} & {rq2_delta_ap.get('mean_diff_ast_minus_raw', 0):+.4f} & {rq2_delta_ap['p_value']:.4f} & {rq2_delta_ap['a12']:.3f} \\
+FDG (Ochiai, primary) & {rq2_ochiai.get('raw_mean', 0):.4f} & {rq2_ochiai.get('ast_mean', 0):.4f} & {rq2_ochiai.get('mean_diff_ast_minus_raw', 0):+.4f} & {_ci_str(rq2_ochiai)} & {rq2_ochiai['p_value']:.4f} & {rq2_ochiai.get('rank_biserial', 0):.3f} \\
+Split (Ochiai) & {rq2_split_ochiai.get('raw_mean', 0):.4f} & {rq2_split_ochiai.get('ast_mean', 0):.4f} & {rq2_split_ochiai.get('mean_diff_ast_minus_raw', 0):+.4f} & {_ci_str(rq2_split_ochiai)} & {rq2_split_ochiai['p_value']:.4f} & {rq2_split_ochiai.get('rank_biserial', 0):.3f} \\
+Cover (Ochiai) & {rq2_cover_ochiai.get('raw_mean', 0):.4f} & {rq2_cover_ochiai.get('ast_mean', 0):.4f} & {rq2_cover_ochiai.get('mean_diff_ast_minus_raw', 0):+.4f} & {_ci_str(rq2_cover_ochiai)} & {rq2_cover_ochiai['p_value']:.4f} & {rq2_cover_ochiai.get('rank_biserial', 0):.3f} \\
+FDG (DStar, $*=2$) & {rq2_dstar.get('raw_mean', 0):.4f} & {rq2_dstar.get('ast_mean', 0):.4f} & {rq2_dstar.get('mean_diff_ast_minus_raw', 0):+.4f} & {_ci_str(rq2_dstar)} & {rq2_dstar['p_value']:.4f} & {rq2_dstar.get('rank_biserial', 0):.3f} \\
+$\Delta\text{{Rank}}$ (Ochiai) & {rq2_delta_rank.get('raw_mean', 0):+.2f} & {rq2_delta_rank.get('ast_mean', 0):+.2f} & {rq2_delta_rank.get('mean_diff_ast_minus_raw', 0):+.2f} & {_ci_str(rq2_delta_rank)} & {rq2_delta_rank['p_value']:.4f} & {rq2_delta_rank.get('rank_biserial', 0):.3f} \\
+$\Delta$AP (Ochiai) & {rq2_delta_ap.get('raw_mean', 0):+.4f} & {rq2_delta_ap.get('ast_mean', 0):+.4f} & {rq2_delta_ap.get('mean_diff_ast_minus_raw', 0):+.4f} & {_ci_str(rq2_delta_ap)} & {rq2_delta_ap['p_value']:.4f} & {rq2_delta_ap.get('rank_biserial', 0):.3f} \\
 \bottomrule
 \end{{tabular}}%
 }}
@@ -597,6 +714,8 @@ Excluded: GumTree AST parse failure (Filter 5) & {ec.get('gumtree_parse_failed',
 
 
 def main() -> None:
+    import shutil
+
     parser = argparse.ArgumentParser(description="Generate statistical tests, LaTeX tables, and plots.")
     parser.add_argument("--config", default="configs/experiment.yaml")
     args = parser.parse_args()
@@ -605,6 +724,16 @@ def main() -> None:
     records = json.loads(eval_path.read_text(encoding="utf-8"))
     trials_dir = cfg.paths.results_dir / "trials"
     summary = analyze_evaluation_records(records, cfg.paths.figures_dir, trials_dir=trials_dir)
+
+    # Sync generated .json, .tex, and .png artifacts identically to docs/figures/ and docs/thesis/
+    for dest_dir in (Path("docs/figures"), Path("docs/thesis")):
+        if dest_dir.resolve() == cfg.paths.figures_dir.resolve():
+            continue
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        for p in cfg.paths.figures_dir.iterdir():
+            if p.is_file() and p.suffix in {".json", ".tex", ".png"}:
+                shutil.copy2(p, dest_dir / p.name)
+
     print(json.dumps(summary, indent=2))
 
 
