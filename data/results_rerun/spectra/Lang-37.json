@@ -1907,15 +1907,7 @@
     "org.apache.commons.lang3.ArrayUtils:179": "org.apache.commons.lang3.ArrayUtils#toString(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/String;"
   },
   "faulty_methods": [
-    "org.apache.commons.lang3.ArrayUtils#addAll([B[B)[B",
-    "org.apache.commons.lang3.ArrayUtils#addAll([C[C)[C",
-    "org.apache.commons.lang3.ArrayUtils#addAll([D[D)[D",
-    "org.apache.commons.lang3.ArrayUtils#addAll([F[F)[F",
-    "org.apache.commons.lang3.ArrayUtils#addAll([I[I)[I",
-    "org.apache.commons.lang3.ArrayUtils#addAll([J[J)[J",
-    "org.apache.commons.lang3.ArrayUtils#addAll([Ljava/lang/Object;[Ljava/lang/Object;)[Ljava/lang/Object;",
-    "org.apache.commons.lang3.ArrayUtils#addAll([S[S)[S",
-    "org.apache.commons.lang3.ArrayUtils#addAll([Z[Z)[Z"
+    "org.apache.commons.lang3.ArrayUtils#addAll([Ljava/lang/Object;[Ljava/lang/Object;)[Ljava/lang/Object;"
   ],
   "baseline_matrix": [
     [

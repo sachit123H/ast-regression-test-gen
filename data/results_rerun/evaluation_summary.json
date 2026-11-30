@@ -984,9 +984,9 @@
           "baseline_best_rank": 2,
           "augmented_best_rank": 1,
           "rank_improvement": 1,
-          "baseline_ap": 0.583333,
-          "augmented_ap": 0.75,
-          "delta_ap": 0.166667
+          "baseline_ap": 0.5,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.5
         },
         "dstar": {
           "formula": "dstar",
@@ -1001,9 +1001,9 @@
           "baseline_best_rank": 2,
           "augmented_best_rank": 1,
           "rank_improvement": 1,
-          "baseline_ap": 0.583333,
-          "augmented_ap": 0.75,
-          "delta_ap": 0.166667
+          "baseline_ap": 0.5,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.5
         }
       },
       "ast_edit": {
@@ -1020,9 +1020,9 @@
           "baseline_best_rank": 2,
           "augmented_best_rank": 1,
           "rank_improvement": 1,
-          "baseline_ap": 0.583333,
-          "augmented_ap": 0.75,
-          "delta_ap": 0.166667
+          "baseline_ap": 0.5,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.5
         },
         "dstar": {
           "formula": "dstar",
@@ -1037,9 +1037,9 @@
           "baseline_best_rank": 2,
           "augmented_best_rank": 1,
           "rank_improvement": 1,
-          "baseline_ap": 0.583333,
-          "augmented_ap": 0.75,
-          "delta_ap": 0.166667
+          "baseline_ap": 0.5,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.5
         }
       }
     }
@@ -1182,8 +1182,8 @@
         "bug_key": "Lang-19",
         "condition": "raw_diff",
         "outcome_pair": "fail/pass",
-        "classification": "VALID_ASSERTION",
-        "is_valid_strict_assertion": true,
+        "classification": "VALID_EXCEPTION",
+        "is_valid_strict_assertion": false,
         "is_valid_libro": true,
         "prefix_failure_type": "ASSERTION_FAILURE",
         "postfix_compiled": true,
@@ -1199,9 +1199,9 @@
         ],
         "is_flaky": false,
         "harness_prefix_failure_type": "assertion_failure",
-        "valid_strict": true,
+        "valid_strict": false,
         "valid_differential": true,
-        "valid": true
+        "valid": false
       },
       "ast_edit": {
         "bug_key": "Lang-19",
@@ -2050,8 +2050,8 @@
         "bug_key": "Lang-37",
         "condition": "ast_edit",
         "outcome_pair": "fail/pass",
-        "classification": "VALID_ASSERTION",
-        "is_valid_strict_assertion": true,
+        "classification": "VALID_EXCEPTION",
+        "is_valid_strict_assertion": false,
         "is_valid_libro": true,
         "prefix_failure_type": "ASSERTION_FAILURE",
         "postfix_compiled": true,
@@ -2067,9 +2067,9 @@
         ],
         "is_flaky": false,
         "harness_prefix_failure_type": "assertion_failure",
-        "valid_strict": true,
+        "valid_strict": false,
         "valid_differential": true,
-        "valid": true
+        "valid": false
       }
     },
     "fdg": {
@@ -2087,8 +2087,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.139048,
-          "augmented_ap": 0.139048,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         },
         "dstar": {
@@ -2104,8 +2104,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.139048,
-          "augmented_ap": 0.139048,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         }
       },
@@ -2123,8 +2123,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.139048,
-          "augmented_ap": 0.139048,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         },
         "dstar": {
@@ -2140,8 +2140,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.139048,
-          "augmented_ap": 0.139048,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         }
       }
@@ -2217,9 +2217,9 @@
           "baseline_best_rank": 2,
           "augmented_best_rank": 1,
           "rank_improvement": 1,
-          "baseline_ap": 0.130599,
-          "augmented_ap": 0.204192,
-          "delta_ap": 0.073593
+          "baseline_ap": 0.5,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.5
         },
         "dstar": {
           "formula": "dstar",
@@ -2234,9 +2234,9 @@
           "baseline_best_rank": 2,
           "augmented_best_rank": 1,
           "rank_improvement": 1,
-          "baseline_ap": 0.130599,
-          "augmented_ap": 0.204192,
-          "delta_ap": 0.073593
+          "baseline_ap": 0.5,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.5
         }
       },
       "ast_edit": {
@@ -2253,9 +2253,9 @@
           "baseline_best_rank": 2,
           "augmented_best_rank": 2,
           "rank_improvement": 0,
-          "baseline_ap": 0.130599,
-          "augmented_ap": 0.116993,
-          "delta_ap": -0.013605
+          "baseline_ap": 0.5,
+          "augmented_ap": 0.5,
+          "delta_ap": 0.0
         },
         "dstar": {
           "formula": "dstar",
@@ -2270,9 +2270,9 @@
           "baseline_best_rank": 2,
           "augmented_best_rank": 2,
           "rank_improvement": 0,
-          "baseline_ap": 0.130599,
-          "augmented_ap": 0.116993,
-          "delta_ap": -0.013605
+          "baseline_ap": 0.5,
+          "augmented_ap": 0.5,
+          "delta_ap": 0.0
         }
       }
     }
@@ -2472,8 +2472,8 @@
         "bug_key": "Lang-45",
         "condition": "raw_diff",
         "outcome_pair": "fail/pass",
-        "classification": "VALID_ASSERTION",
-        "is_valid_strict_assertion": true,
+        "classification": "VALID_EXCEPTION",
+        "is_valid_strict_assertion": false,
         "is_valid_libro": true,
         "prefix_failure_type": "ASSERTION_FAILURE",
         "postfix_compiled": true,
@@ -2489,16 +2489,16 @@
         ],
         "is_flaky": false,
         "harness_prefix_failure_type": "assertion_failure",
-        "valid_strict": true,
+        "valid_strict": false,
         "valid_differential": true,
-        "valid": true
+        "valid": false
       },
       "ast_edit": {
         "bug_key": "Lang-45",
         "condition": "ast_edit",
         "outcome_pair": "fail/pass",
-        "classification": "VALID_ASSERTION",
-        "is_valid_strict_assertion": true,
+        "classification": "VALID_EXCEPTION",
+        "is_valid_strict_assertion": false,
         "is_valid_libro": true,
         "prefix_failure_type": "ASSERTION_FAILURE",
         "postfix_compiled": true,
@@ -2514,9 +2514,9 @@
         ],
         "is_flaky": false,
         "harness_prefix_failure_type": "assertion_failure",
-        "valid_strict": true,
+        "valid_strict": false,
         "valid_differential": true,
-        "valid": true
+        "valid": false
       }
     },
     "fdg": {
@@ -2664,8 +2664,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.381226,
-          "augmented_ap": 0.381226,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         },
         "dstar": {
@@ -2681,8 +2681,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.381226,
-          "augmented_ap": 0.381226,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         }
       },
@@ -2700,8 +2700,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.381226,
-          "augmented_ap": 0.381226,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         },
         "dstar": {
@@ -2717,8 +2717,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.381226,
-          "augmented_ap": 0.381226,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         }
       }
@@ -2862,8 +2862,8 @@
         "bug_key": "Lang-51",
         "condition": "raw_diff",
         "outcome_pair": "fail/pass",
-        "classification": "VALID_ASSERTION",
-        "is_valid_strict_assertion": true,
+        "classification": "VALID_EXCEPTION",
+        "is_valid_strict_assertion": false,
         "is_valid_libro": true,
         "prefix_failure_type": "ASSERTION_FAILURE",
         "postfix_compiled": true,
@@ -2879,9 +2879,9 @@
         ],
         "is_flaky": false,
         "harness_prefix_failure_type": "assertion_failure",
-        "valid_strict": true,
+        "valid_strict": false,
         "valid_differential": true,
-        "valid": true
+        "valid": false
       },
       "ast_edit": {
         "bug_key": "Lang-51",
@@ -2924,8 +2924,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.256757,
-          "augmented_ap": 0.256757,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         },
         "dstar": {
@@ -2941,8 +2941,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.256757,
-          "augmented_ap": 0.256757,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         }
       }
@@ -3018,8 +3018,8 @@
           "baseline_best_rank": 3,
           "augmented_best_rank": 3,
           "rank_improvement": 0,
-          "baseline_ap": 0.416667,
-          "augmented_ap": 0.416667,
+          "baseline_ap": 0.333333,
+          "augmented_ap": 0.333333,
           "delta_ap": 0.0
         },
         "dstar": {
@@ -3035,9 +3035,9 @@
           "baseline_best_rank": 3,
           "augmented_best_rank": 3,
           "rank_improvement": 0,
-          "baseline_ap": 0.416667,
-          "augmented_ap": 0.5,
-          "delta_ap": 0.083333
+          "baseline_ap": 0.333333,
+          "augmented_ap": 0.333333,
+          "delta_ap": 0.0
         }
       },
       "ast_edit": {
@@ -3054,8 +3054,8 @@
           "baseline_best_rank": 3,
           "augmented_best_rank": 3,
           "rank_improvement": 0,
-          "baseline_ap": 0.416667,
-          "augmented_ap": 0.416667,
+          "baseline_ap": 0.333333,
+          "augmented_ap": 0.333333,
           "delta_ap": 0.0
         },
         "dstar": {
@@ -3071,9 +3071,9 @@
           "baseline_best_rank": 3,
           "augmented_best_rank": 3,
           "rank_improvement": 0,
-          "baseline_ap": 0.416667,
-          "augmented_ap": 0.5,
-          "delta_ap": 0.083333
+          "baseline_ap": 0.333333,
+          "augmented_ap": 0.333333,
+          "delta_ap": 0.0
         }
       }
     }
@@ -3440,8 +3440,8 @@
         "bug_key": "Lang-57",
         "condition": "raw_diff",
         "outcome_pair": "fail/pass",
-        "classification": "VALID_ASSERTION",
-        "is_valid_strict_assertion": true,
+        "classification": "VALID_EXCEPTION",
+        "is_valid_strict_assertion": false,
         "is_valid_libro": true,
         "prefix_failure_type": "ASSERTION_FAILURE",
         "postfix_compiled": true,
@@ -3457,16 +3457,16 @@
         ],
         "is_flaky": false,
         "harness_prefix_failure_type": "assertion_failure",
-        "valid_strict": true,
+        "valid_strict": false,
         "valid_differential": true,
-        "valid": true
+        "valid": false
       },
       "ast_edit": {
         "bug_key": "Lang-57",
         "condition": "ast_edit",
         "outcome_pair": "fail/pass",
-        "classification": "VALID_ASSERTION",
-        "is_valid_strict_assertion": true,
+        "classification": "VALID_EXCEPTION",
+        "is_valid_strict_assertion": false,
         "is_valid_libro": true,
         "prefix_failure_type": "ASSERTION_FAILURE",
         "postfix_compiled": true,
@@ -3482,9 +3482,9 @@
         ],
         "is_flaky": false,
         "harness_prefix_failure_type": "assertion_failure",
-        "valid_strict": true,
+        "valid_strict": false,
         "valid_differential": true,
-        "valid": true
+        "valid": false
       }
     },
     "fdg": {
@@ -3726,8 +3726,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.507692,
-          "augmented_ap": 0.507692,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         },
         "dstar": {
@@ -3743,8 +3743,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.507692,
-          "augmented_ap": 0.507692,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         }
       }
@@ -3814,15 +3814,15 @@
           "fdg": 0.506818,
           "ag_before": 99,
           "ag_after": 100,
-          "baseline_rank": 3,
+          "baseline_rank": 5,
           "augmented_rank": 1,
-          "delta_rank": 2,
-          "baseline_best_rank": 3,
+          "delta_rank": 4,
+          "baseline_best_rank": 5,
           "augmented_best_rank": 1,
-          "rank_improvement": 2,
-          "baseline_ap": 0.145299,
-          "augmented_ap": 0.273077,
-          "delta_ap": 0.127778
+          "rank_improvement": 4,
+          "baseline_ap": 0.2,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.8
         },
         "dstar": {
           "formula": "dstar",
@@ -3837,9 +3837,9 @@
           "baseline_best_rank": 2,
           "augmented_best_rank": 1,
           "rank_improvement": 1,
-          "baseline_ap": 0.173077,
-          "augmented_ap": 0.25641,
-          "delta_ap": 0.083333
+          "baseline_ap": 0.5,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.5
         }
       },
       "ast_edit": {
@@ -3850,15 +3850,15 @@
           "fdg": 0.506818,
           "ag_before": 99,
           "ag_after": 100,
-          "baseline_rank": 3,
+          "baseline_rank": 5,
           "augmented_rank": 1,
-          "delta_rank": 2,
-          "baseline_best_rank": 3,
+          "delta_rank": 4,
+          "baseline_best_rank": 5,
           "augmented_best_rank": 1,
-          "rank_improvement": 2,
-          "baseline_ap": 0.145299,
-          "augmented_ap": 0.273077,
-          "delta_ap": 0.127778
+          "rank_improvement": 4,
+          "baseline_ap": 0.2,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.8
         },
         "dstar": {
           "formula": "dstar",
@@ -3873,9 +3873,9 @@
           "baseline_best_rank": 2,
           "augmented_best_rank": 1,
           "rank_improvement": 1,
-          "baseline_ap": 0.173077,
-          "augmented_ap": 0.25641,
-          "delta_ap": 0.083333
+          "baseline_ap": 0.5,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.5
         }
       }
     }
@@ -4299,8 +4299,8 @@
         "bug_key": "Math-8",
         "condition": "raw_diff",
         "outcome_pair": "fail/pass",
-        "classification": "VALID_ASSERTION",
-        "is_valid_strict_assertion": true,
+        "classification": "VALID_EXCEPTION",
+        "is_valid_strict_assertion": false,
         "is_valid_libro": true,
         "prefix_failure_type": "ASSERTION_FAILURE",
         "postfix_compiled": true,
@@ -4316,9 +4316,9 @@
         ],
         "is_flaky": false,
         "harness_prefix_failure_type": "assertion_failure",
-        "valid_strict": true,
+        "valid_strict": false,
         "valid_differential": true,
-        "valid": true
+        "valid": false
       },
       "ast_edit": {
         "bug_key": "Math-8",
@@ -4358,8 +4358,8 @@
           "baseline_best_rank": 2,
           "augmented_best_rank": 2,
           "rank_improvement": 0,
-          "baseline_ap": 0.583333,
-          "augmented_ap": 0.583333,
+          "baseline_ap": 0.5,
+          "augmented_ap": 0.5,
           "delta_ap": 0.0
         },
         "dstar": {
@@ -4375,8 +4375,8 @@
           "baseline_best_rank": 2,
           "augmented_best_rank": 2,
           "rank_improvement": 0,
-          "baseline_ap": 0.583333,
-          "augmented_ap": 0.583333,
+          "baseline_ap": 0.5,
+          "augmented_ap": 0.5,
           "delta_ap": 0.0
         }
       }
@@ -4806,8 +4806,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.512048,
-          "augmented_ap": 0.512048,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         },
         "dstar": {
@@ -4823,8 +4823,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.512048,
-          "augmented_ap": 0.512048,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         }
       },
@@ -4842,8 +4842,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.512048,
-          "augmented_ap": 0.512048,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         },
         "dstar": {
@@ -4859,8 +4859,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.512048,
-          "augmented_ap": 0.512048,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         }
       }
@@ -4930,14 +4930,14 @@
           "fdg": 0.421091,
           "ag_before": 92,
           "ag_after": 94,
-          "baseline_rank": 2,
-          "augmented_rank": 2,
-          "delta_rank": 0,
-          "baseline_best_rank": 2,
-          "augmented_best_rank": 2,
-          "rank_improvement": 0,
-          "baseline_ap": 0.35,
-          "augmented_ap": 0.45,
+          "baseline_rank": 10,
+          "augmented_rank": 5,
+          "delta_rank": 5,
+          "baseline_best_rank": 10,
+          "augmented_best_rank": 5,
+          "rank_improvement": 5,
+          "baseline_ap": 0.1,
+          "augmented_ap": 0.2,
           "delta_ap": 0.1
         },
         "dstar": {
@@ -4947,14 +4947,14 @@
           "fdg": 0.47354,
           "ag_before": 92,
           "ag_after": 94,
-          "baseline_rank": 2,
-          "augmented_rank": 2,
-          "delta_rank": 0,
-          "baseline_best_rank": 2,
-          "augmented_best_rank": 2,
-          "rank_improvement": 0,
-          "baseline_ap": 0.35,
-          "augmented_ap": 0.45,
+          "baseline_rank": 10,
+          "augmented_rank": 5,
+          "delta_rank": 5,
+          "baseline_best_rank": 10,
+          "augmented_best_rank": 5,
+          "rank_improvement": 5,
+          "baseline_ap": 0.1,
+          "augmented_ap": 0.2,
           "delta_ap": 0.1
         }
       }
@@ -5795,8 +5795,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.7,
-          "augmented_ap": 0.7,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         },
         "dstar": {
@@ -5812,8 +5812,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.7,
-          "augmented_ap": 0.7,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         }
       }
@@ -6487,8 +6487,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.558824,
-          "augmented_ap": 0.558824,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         },
         "dstar": {
@@ -6504,8 +6504,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.558824,
-          "augmented_ap": 0.558824,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         }
       },
@@ -6523,8 +6523,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.558824,
-          "augmented_ap": 0.558824,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         },
         "dstar": {
@@ -6540,8 +6540,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.558824,
-          "augmented_ap": 0.558824,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         }
       }
@@ -6975,9 +6975,9 @@
           "baseline_best_rank": 4,
           "augmented_best_rank": 1,
           "rank_improvement": 3,
-          "baseline_ap": 0.183824,
-          "augmented_ap": 0.558824,
-          "delta_ap": 0.375
+          "baseline_ap": 0.25,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.75
         },
         "dstar": {
           "formula": "dstar",
@@ -6992,9 +6992,9 @@
           "baseline_best_rank": 4,
           "augmented_best_rank": 1,
           "rank_improvement": 3,
-          "baseline_ap": 0.183824,
-          "augmented_ap": 0.558824,
-          "delta_ap": 0.375
+          "baseline_ap": 0.25,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.75
         }
       },
       "ast_edit": {
@@ -7011,9 +7011,9 @@
           "baseline_best_rank": 4,
           "augmented_best_rank": 1,
           "rank_improvement": 3,
-          "baseline_ap": 0.183824,
-          "augmented_ap": 0.558824,
-          "delta_ap": 0.375
+          "baseline_ap": 0.25,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.75
         },
         "dstar": {
           "formula": "dstar",
@@ -7028,9 +7028,9 @@
           "baseline_best_rank": 4,
           "augmented_best_rank": 1,
           "rank_improvement": 3,
-          "baseline_ap": 0.183824,
-          "augmented_ap": 0.558824,
-          "delta_ap": 0.375
+          "baseline_ap": 0.25,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.75
         }
       }
     }
@@ -7137,8 +7137,8 @@
         "bug_key": "Math-58",
         "condition": "raw_diff",
         "outcome_pair": "fail/pass",
-        "classification": "VALID_ASSERTION",
-        "is_valid_strict_assertion": true,
+        "classification": "VALID_EXCEPTION",
+        "is_valid_strict_assertion": false,
         "is_valid_libro": true,
         "prefix_failure_type": "ASSERTION_FAILURE",
         "postfix_compiled": true,
@@ -7154,9 +7154,9 @@
         ],
         "is_flaky": false,
         "harness_prefix_failure_type": "assertion_failure",
-        "valid_strict": true,
+        "valid_strict": false,
         "valid_differential": true,
-        "valid": true
+        "valid": false
       },
       "ast_edit": {
         "bug_key": "Math-58",
@@ -7199,8 +7199,8 @@
           "baseline_best_rank": 11,
           "augmented_best_rank": 11,
           "rank_improvement": 0,
-          "baseline_ap": 0.107955,
-          "augmented_ap": 0.107955,
+          "baseline_ap": 0.090909,
+          "augmented_ap": 0.090909,
           "delta_ap": 0.0
         },
         "dstar": {
@@ -7216,8 +7216,8 @@
           "baseline_best_rank": 11,
           "augmented_best_rank": 11,
           "rank_improvement": 0,
-          "baseline_ap": 0.107955,
-          "augmented_ap": 0.107955,
+          "baseline_ap": 0.090909,
+          "augmented_ap": 0.090909,
           "delta_ap": 0.0
         }
       }
@@ -7293,9 +7293,9 @@
           "baseline_best_rank": 2,
           "augmented_best_rank": 1,
           "rank_improvement": 1,
-          "baseline_ap": 0.317029,
-          "augmented_ap": 0.306612,
-          "delta_ap": -0.010417
+          "baseline_ap": 0.5,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.5
         },
         "dstar": {
           "formula": "dstar",
@@ -7310,9 +7310,9 @@
           "baseline_best_rank": 2,
           "augmented_best_rank": 1,
           "rank_improvement": 1,
-          "baseline_ap": 0.317029,
-          "augmented_ap": 0.306612,
-          "delta_ap": -0.010417
+          "baseline_ap": 0.5,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.5
         }
       },
       "ast_edit": {
@@ -7329,9 +7329,9 @@
           "baseline_best_rank": 2,
           "augmented_best_rank": 1,
           "rank_improvement": 1,
-          "baseline_ap": 0.317029,
-          "augmented_ap": 0.306612,
-          "delta_ap": -0.010417
+          "baseline_ap": 0.5,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.5
         },
         "dstar": {
           "formula": "dstar",
@@ -7346,9 +7346,9 @@
           "baseline_best_rank": 2,
           "augmented_best_rank": 1,
           "rank_improvement": 1,
-          "baseline_ap": 0.317029,
-          "augmented_ap": 0.306612,
-          "delta_ap": -0.010417
+          "baseline_ap": 0.5,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.5
         }
       }
     }
@@ -7480,8 +7480,8 @@
         "bug_key": "Math-61",
         "condition": "ast_edit",
         "outcome_pair": "fail/pass",
-        "classification": "VALID_ASSERTION",
-        "is_valid_strict_assertion": true,
+        "classification": "VALID_EXCEPTION",
+        "is_valid_strict_assertion": false,
         "is_valid_libro": true,
         "prefix_failure_type": "ASSERTION_FAILURE",
         "postfix_compiled": true,
@@ -7497,9 +7497,9 @@
         ],
         "is_flaky": false,
         "harness_prefix_failure_type": "assertion_failure",
-        "valid_strict": true,
+        "valid_strict": false,
         "valid_differential": true,
-        "valid": true
+        "valid": false
       }
     },
     "fdg": {
@@ -7517,8 +7517,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.659091,
-          "augmented_ap": 0.659091,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         },
         "dstar": {
@@ -7534,8 +7534,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.659091,
-          "augmented_ap": 0.659091,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         }
       },
@@ -7553,8 +7553,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.659091,
-          "augmented_ap": 0.659091,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         },
         "dstar": {
@@ -7570,8 +7570,8 @@
           "baseline_best_rank": 1,
           "augmented_best_rank": 1,
           "rank_improvement": 0,
-          "baseline_ap": 0.659091,
-          "augmented_ap": 0.659091,
+          "baseline_ap": 1.0,
+          "augmented_ap": 1.0,
           "delta_ap": 0.0
         }
       }
@@ -7647,9 +7647,9 @@
           "baseline_best_rank": 2,
           "augmented_best_rank": 1,
           "rank_improvement": 1,
-          "baseline_ap": 0.399306,
-          "augmented_ap": 0.763889,
-          "delta_ap": 0.364583
+          "baseline_ap": 0.5,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.5
         },
         "dstar": {
           "formula": "dstar",
@@ -7664,9 +7664,9 @@
           "baseline_best_rank": 2,
           "augmented_best_rank": 1,
           "rank_improvement": 1,
-          "baseline_ap": 0.399306,
-          "augmented_ap": 0.763889,
-          "delta_ap": 0.364583
+          "baseline_ap": 0.5,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.5
         }
       }
     }
@@ -7835,9 +7835,9 @@
           "baseline_best_rank": 2,
           "augmented_best_rank": 1,
           "rank_improvement": 1,
-          "baseline_ap": 0.642063,
-          "augmented_ap": 0.439466,
-          "delta_ap": -0.202597
+          "baseline_ap": 0.5,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.5
         },
         "dstar": {
           "formula": "dstar",
@@ -7852,9 +7852,9 @@
           "baseline_best_rank": 2,
           "augmented_best_rank": 1,
           "rank_improvement": 1,
-          "baseline_ap": 0.642063,
-          "augmented_ap": 0.379365,
-          "delta_ap": -0.262698
+          "baseline_ap": 0.5,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.5
         }
       },
       "ast_edit": {
@@ -7871,9 +7871,9 @@
           "baseline_best_rank": 2,
           "augmented_best_rank": 1,
           "rank_improvement": 1,
-          "baseline_ap": 0.642063,
-          "augmented_ap": 0.532323,
-          "delta_ap": -0.10974
+          "baseline_ap": 0.5,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.5
         },
         "dstar": {
           "formula": "dstar",
@@ -7888,9 +7888,9 @@
           "baseline_best_rank": 2,
           "augmented_best_rank": 1,
           "rank_improvement": 1,
-          "baseline_ap": 0.642063,
-          "augmented_ap": 0.372222,
-          "delta_ap": -0.269841
+          "baseline_ap": 0.5,
+          "augmented_ap": 1.0,
+          "delta_ap": 0.5
         }
       }
     }

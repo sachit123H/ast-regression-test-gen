@@ -154,8 +154,8 @@ def test_update_readme_uses_run_metadata_and_handles_token_overhead(tmp_path: Pa
             "Math": {"n_total": 37, "raw_rate": 0.6216, "ast_rate": 0.5946},
         },
         "rq1_by_project": {
-            "Lang": {"n_total": 38, "raw_rate": 0.6316, "ast_rate": 0.7105},
-            "Math": {"n_total": 37, "raw_rate": 0.6486, "ast_rate": 0.6486},
+            "Lang": {"n_total": 38, "raw_valid": 24, "ast_valid": 27, "raw_rate": 0.6316, "ast_rate": 0.7105},
+            "Math": {"n_total": 37, "raw_valid": 24, "ast_valid": 24, "raw_rate": 0.6486, "ast_rate": 0.6486},
         },
         "rq2_fdg_ochiai_paired": {"n_paired": 33, "raw_mean": 0.515, "ast_mean": 0.5131, "p_value": 0.499, "a12": 0.4968},
         "rq2_fdg_dstar_paired": {"n_paired": 33, "raw_mean": 0.5023, "ast_mean": 0.5003, "p_value": 0.398, "a12": 0.494},
@@ -210,7 +210,43 @@ def test_update_readme_uses_run_metadata_and_handles_token_overhead(tmp_path: Pa
     assert "| **Expected Diagnosability $E[\\text{FDG}]$ (Strict, $N=75$)** | **0.2955** | 0.2942 |" in out
     assert "| **Mean Token Overhead (RQ3)** | **18,057 tokens** | 21,976 tokens | **+21.7% overhead** with AST" in out
     assert "-21.7% reduction" not in out
-    assert "AST edit scripts achieved higher strict assertion validity than raw unified diffs" in out
+    assert "no significant difference between AST edit scripts and raw unified diffs on strict assertion validity" in out
+    assert "71.1%" in out
+    assert "7 of 33 pairs differ" in out
+    assert "The 150 original trials do not record the request settings." in out
+
+
+def test_paired_a12_and_dstar_map_exported(tmp_path: Path):
+    # Paired A12: AST wins 1, ties 2, loses 1 -> (1 + 0.5*2) / 4 = 0.5
+    records = []
+    raw_fdgs = [0.2, 0.5, 0.5, 0.9]
+    ast_fdgs = [0.8, 0.5, 0.5, 0.1]
+    for i in range(4):
+        records.append(
+            {
+                "bug_key": f"Lang-{i+1}",
+                "project": "Lang",
+                "verdicts": {
+                    "raw_diff": {"is_valid_libro": True, "is_valid_strict_assertion": True},
+                    "ast_edit": {"is_valid_libro": True, "is_valid_strict_assertion": True},
+                },
+                "fdg": {
+                    "raw_diff": {
+                        "ochiai": {"fdg": raw_fdgs[i], "delta_ap": 0.1, "baseline_ap": 0.4, "augmented_ap": 0.5, "baseline_best_rank": 3, "augmented_best_rank": 1},
+                        "dstar": {"fdg": raw_fdgs[i], "delta_ap": 0.1, "baseline_ap": 0.4, "augmented_ap": 0.5, "baseline_best_rank": 3, "augmented_best_rank": 1},
+                    },
+                    "ast_edit": {
+                        "ochiai": {"fdg": ast_fdgs[i], "delta_ap": 0.05, "baseline_ap": 0.4, "augmented_ap": 0.45, "baseline_best_rank": 3, "augmented_best_rank": 2},
+                        "dstar": {"fdg": ast_fdgs[i], "delta_ap": 0.05, "baseline_ap": 0.4, "augmented_ap": 0.45, "baseline_best_rank": 3, "augmented_best_rank": 2},
+                    },
+                },
+            }
+        )
+    summary = analyze_evaluation_records(records, tmp_path / "figs_dstar")
+    assert summary["rq2_fdg_ochiai_paired"]["a12"] == 0.5
+    assert summary["rq2_map_dstar"] == {"baseline": 0.4, "raw_diff": 0.5, "ast_edit": 0.45}
+    assert summary["rq2_acc_at_n_dstar"]["acc@1"]["raw_diff"] == 4
+    assert summary["rq2_acc_at_n_dstar"]["acc@1"]["ast_edit"] == 0
 
 
 def test_table_summary_metrics_dynamic_bolding_and_token_overhead(tmp_path: Path):

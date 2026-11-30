@@ -2999,8 +2999,7 @@
     "org.apache.commons.math3.util.FastMath$lnMant:3775": "org.apache.commons.math3.util.FastMath$lnMant#access$400()[[D"
   },
   "faulty_methods": [
-    "org.apache.commons.math3.util.FastMath#pow(DD)D",
-    "org.apache.commons.math3.util.FastMath#pow(DI)D"
+    "org.apache.commons.math3.util.FastMath#pow(DD)D"
   ],
   "baseline_matrix": [
     [

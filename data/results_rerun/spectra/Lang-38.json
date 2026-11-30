@@ -913,13 +913,7 @@
     "org.apache.commons.lang3.time.FastDateFormat$UnpaddedNumberField:1193": "org.apache.commons.lang3.time.FastDateFormat$UnpaddedNumberField#estimateLength()I"
   },
   "faulty_methods": [
-    "org.apache.commons.lang3.time.FastDateFormat#format(J)Ljava/lang/String;",
-    "org.apache.commons.lang3.time.FastDateFormat#format(JLjava/lang/StringBuffer;)Ljava/lang/StringBuffer;",
-    "org.apache.commons.lang3.time.FastDateFormat#format(Ljava/lang/Object;Ljava/lang/StringBuffer;Ljava/text/FieldPosition;)Ljava/lang/StringBuffer;",
-    "org.apache.commons.lang3.time.FastDateFormat#format(Ljava/util/Calendar;)Ljava/lang/String;",
-    "org.apache.commons.lang3.time.FastDateFormat#format(Ljava/util/Calendar;Ljava/lang/StringBuffer;)Ljava/lang/StringBuffer;",
-    "org.apache.commons.lang3.time.FastDateFormat#format(Ljava/util/Date;)Ljava/lang/String;",
-    "org.apache.commons.lang3.time.FastDateFormat#format(Ljava/util/Date;Ljava/lang/StringBuffer;)Ljava/lang/StringBuffer;"
+    "org.apache.commons.lang3.time.FastDateFormat#format(Ljava/util/Calendar;Ljava/lang/StringBuffer;)Ljava/lang/StringBuffer;"
   ],
   "baseline_matrix": [
     [

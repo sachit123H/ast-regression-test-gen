@@ -3103,10 +3103,7 @@
     "org.apache.commons.math.util.FastMath:3275": "org.apache.commons.math.util.FastMath#ulp(D)D"
   },
   "faulty_methods": [
-    "org.apache.commons.math.util.FastMath#max(DD)D",
-    "org.apache.commons.math.util.FastMath#max(FF)F",
-    "org.apache.commons.math.util.FastMath#max(II)I",
-    "org.apache.commons.math.util.FastMath#max(JJ)J"
+    "org.apache.commons.math.util.FastMath#max(FF)F"
   ],
   "baseline_matrix": [
     [

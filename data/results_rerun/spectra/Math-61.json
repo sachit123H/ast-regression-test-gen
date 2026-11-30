@@ -69,10 +69,7 @@
     "org.apache.commons.math.distribution.PoissonDistributionImpl:213": "org.apache.commons.math.distribution.PoissonDistributionImpl#sample()I"
   },
   "faulty_methods": [
-    "org.apache.commons.math.distribution.PoissonDistributionImpl#<init>(D)V",
-    "org.apache.commons.math.distribution.PoissonDistributionImpl#<init>(DD)V",
-    "org.apache.commons.math.distribution.PoissonDistributionImpl#<init>(DDI)V",
-    "org.apache.commons.math.distribution.PoissonDistributionImpl#<init>(DI)V"
+    "org.apache.commons.math.distribution.PoissonDistributionImpl#<init>(DDI)V"
   ],
   "baseline_matrix": [
     [

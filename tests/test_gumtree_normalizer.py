@@ -1,6 +1,9 @@
 """Unit tests for GumTree JSON/text normalization and positional metadata stripping."""
 
+from pathlib import Path
+
 from src.ast_diff.gumtree_normalizer import (
+    extract_raw_git_diff,
     format_normalized_script,
     parse_gumtree_json,
     parse_gumtree_text,
@@ -131,3 +134,20 @@ def test_move_action_preserves_subtree_summary_and_method_header_noise_cancelled
     assert actions[0].action == "MOVE"
     line = actions[0].format_line()
     assert "`hexDigits > 16`" in line
+
+
+def test_extract_raw_git_diff_uses_single_a_b_prefixes(tmp_path: Path):
+    src_file = tmp_path / "pre" / "Foo.java"
+    dst_file = tmp_path / "post" / "Foo.java"
+    src_file.parent.mkdir(parents=True)
+    dst_file.parent.mkdir(parents=True)
+    src_file.write_text("public class Foo { int x = 1; }\n", encoding="utf-8")
+    dst_file.write_text("public class Foo { int x = 2; }\n", encoding="utf-8")
+
+    rel = "src/main/java/org/demo/Foo.java"
+    diff_text = extract_raw_git_diff(src_file, dst_file, rel)
+    assert diff_text.startswith(f"diff --git a/{rel} b/{rel}")
+    assert f"--- a/{rel}" in diff_text
+    assert f"+++ b/{rel}" in diff_text
+    assert "aa/" not in diff_text
+    assert "bb/" not in diff_text

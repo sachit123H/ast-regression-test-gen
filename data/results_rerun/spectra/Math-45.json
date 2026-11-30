@@ -197,8 +197,7 @@
     "org.apache.commons.math.linear.OpenMapRealMatrix:115": "org.apache.commons.math.linear.OpenMapRealMatrix#subtract(Lorg/apache/commons/math/linear/RealMatrix;)Lorg/apache/commons/math/linear/OpenMapRealMatrix;"
   },
   "faulty_methods": [
-    "org.apache.commons.math.linear.OpenMapRealMatrix#<init>(II)V",
-    "org.apache.commons.math.linear.OpenMapRealMatrix#<init>(Lorg/apache/commons/math/linear/OpenMapRealMatrix;)V"
+    "org.apache.commons.math.linear.OpenMapRealMatrix#<init>(II)V"
   ],
   "baseline_matrix": [
     [

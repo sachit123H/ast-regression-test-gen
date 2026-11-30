@@ -501,9 +501,11 @@ def extract_raw_git_diff(
             "diff",
             "--no-index",
             f"-U{context_lines}",
+            "--src-prefix=a/",
+            "--dst-prefix=b/",
             "--",
-            str(src_file),
-            str(dst_file),
+            src_file.as_posix(),
+            dst_file.as_posix(),
         ],
         capture_output=True,
         text=True,
@@ -512,8 +514,8 @@ def extract_raw_git_diff(
     # git diff --no-index returns 1 when files differ, 0 when identical
     diff_text = proc.stdout
     # Normalize absolute paths in diff header to clean relative path (both OS and POSIX forms)
-    for p in (str(src_file), src_file.as_posix()):
-        diff_text = diff_text.replace(p, f"a/{rel_path}")
-    for p in (str(dst_file), dst_file.as_posix()):
-        diff_text = diff_text.replace(p, f"b/{rel_path}")
+    for p in (str(src_file).lstrip("/"), src_file.as_posix().lstrip("/")):
+        diff_text = diff_text.replace(p, rel_path)
+    for p in (str(dst_file).lstrip("/"), dst_file.as_posix().lstrip("/")):
+        diff_text = diff_text.replace(p, rel_path)
     return diff_text.strip()

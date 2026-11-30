@@ -339,7 +339,7 @@ def paired_wilcoxon_summary(
         "wilcoxon_stat": round(stat, 4),
         "p_value": round(p_val, 6),
         "rank_biserial": round(rank_biserial, 4),
-        "a12": round(vargha_delaney_a12(a.tolist(), r.tolist()), 4),
+        "a12": round(float((np.sum((a > r) & ~np.isclose(a, r)) + 0.5 * np.sum(np.isclose(a, r))) / len(a)), 4),
         "bca_ci_95": [bca["ci_low"], bca["ci_high"]],
         "n_exact_ties": n_exact_ties,
         "n_positive_diffs": n_pos,
@@ -384,6 +384,8 @@ def analyze_evaluation_records(
         p_drank_raw, p_drank_ast = [], []
         b_ranks, r_ranks, a_ranks = [], [], []
         b_aps, r_aps, a_aps = [], [], []
+        db_aps, dr_aps, da_aps = [], [], []
+        db_ranks, dr_ranks, da_ranks = [], [], []
         paired_bugs: List[str] = []
 
         for r in eval_records:
@@ -426,6 +428,14 @@ def analyze_evaluation_records(
                 if "dstar" in rd and "dstar" in ad:
                     p_dstar_raw.append(float(rd["dstar"]["fdg"]))
                     p_dstar_ast.append(float(ad["dstar"]["fdg"]))
+                    if "baseline_ap" in rd["dstar"]:
+                        db_aps.append(float(rd["dstar"]["baseline_ap"]))
+                        dr_aps.append(float(rd["dstar"]["augmented_ap"]))
+                        da_aps.append(float(ad["dstar"]["augmented_ap"]))
+                    if "augmented_best_rank" in rd["dstar"]:
+                        db_ranks.append(int(rd["dstar"].get("baseline_best_rank", 999)))
+                        dr_ranks.append(int(rd["dstar"]["augmented_best_rank"]))
+                        da_ranks.append(int(ad["dstar"]["augmented_best_rank"]))
 
         ochiai_sum = paired_wilcoxon_summary(p_ochiai_raw, p_ochiai_ast)
         split_sum = paired_wilcoxon_summary(p_split_raw, p_split_ast)
@@ -455,6 +465,25 @@ def analyze_evaluation_records(
                 "raw_diff": round(float(np.mean(r_aps)), 4),
                 "ast_edit": round(float(np.mean(a_aps)), 4),
             }
+        acc_sum_dstar: Dict[str, Any] = {}
+        if db_ranks:
+            acc_sum_dstar = {
+                f"acc@{n}": {
+                    "baseline": sum(1 for rk in db_ranks if rk <= n),
+                    "raw_diff": sum(1 for rk in dr_ranks if rk <= n),
+                    "ast_edit": sum(1 for rk in da_ranks if rk <= n),
+                    "delta_raw": sum(1 for rk in dr_ranks if rk <= n) - sum(1 for rk in db_ranks if rk <= n),
+                    "delta_ast": sum(1 for rk in da_ranks if rk <= n) - sum(1 for rk in db_ranks if rk <= n),
+                }
+                for n in n_values
+            }
+        map_sum_dstar: Dict[str, Any] = {}
+        if db_aps:
+            map_sum_dstar = {
+                "baseline": round(float(np.mean(db_aps)), 4),
+                "raw_diff": round(float(np.mean(dr_aps)), 4),
+                "ast_edit": round(float(np.mean(da_aps)), 4),
+            }
 
         return {
             "paired_bugs": paired_bugs,
@@ -471,6 +500,8 @@ def analyze_evaluation_records(
             "sign_test": sign_sum,
             "acc_at_n": acc_sum,
             "map": map_sum,
+            "acc_at_n_dstar": acc_sum_dstar,
+            "map_dstar": map_sum_dstar,
         }
 
     # Primary RQ2: strict assertion-only paired subset; fallback to LIBRO only if strict has 0 spectra
@@ -580,12 +611,16 @@ def analyze_evaluation_records(
         "rq2_sign_test_ochiai": sign_test_ochiai,
         "rq2_acc_at_n": acc_summary,
         "rq2_map": map_summary,
+        "rq2_acc_at_n_dstar": primary_paired["acc_at_n_dstar"],
+        "rq2_map_dstar": primary_paired["map_dstar"],
         "rq2_paired_bugs_strict": paired_strict["paired_bugs"],
         "rq2_fdg_ochiai_paired_libro": paired_libro["ochiai"],
         "rq2_fdg_dstar_paired_libro": paired_libro["dstar"],
         "rq2_delta_ap_ochiai_paired_libro": paired_libro["delta_ap"],
         "rq2_sign_test_ochiai_libro": paired_libro["sign_test"],
         "rq2_acc_at_n_libro": paired_libro["acc_at_n"],
+        "rq2_acc_at_n_dstar_libro": paired_libro["acc_at_n_dstar"],
+        "rq2_map_dstar_libro": paired_libro["map_dstar"],
         "composite_end_to_end_e_fdg": {
             "note": "Dominated by RQ1 validity rate; not an independent localization significance test",
             "strict": rq2_expected_fdg_strict,

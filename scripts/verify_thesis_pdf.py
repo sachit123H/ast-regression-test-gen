@@ -19,15 +19,15 @@ print("Undefined references ??:", len(q_refs))
 required_terms = [
     "75",
     "gpt-5.2",
-    "58.7%",
-    "57.3%",
+    "53.3%",
+    "49.3%",
     "68.0%",
     "64.0%",
-    "+21.7%",
-    "0.5150",
-    "0.5131",
-    "0.2955",
-    "0.2942",
+    "+29.6%",
+    "0.5157",
+    "0.5136",
+    "0.2540",
+    "0.2677",
     "Strict Assertion",
     "Lang-10",
     "Math-63",
@@ -49,12 +49,15 @@ for term in required_terms:
         missing_terms.append(term)
 
 tost_absent = "TOST" not in full_text
-double_minus_absent = "--21.7%" not in full_text
+double_minus_absent = "--21.7%" not in full_text and "--29.6%" not in full_text
+false_an_yoo_claim_absent = "realistic SBFL baseline spectra must incorporate" not in full_text
 print('Deprecated "TOST" absent:', tost_absent)
-print('Double-minus "--21.7%" absent:', double_minus_absent)
+print('Double-minus "--21.7%/--29.6%" absent:', double_minus_absent)
+print('False An & Yoo baseline claim absent:', false_an_yoo_claim_absent)
 
-if q_cites or q_refs or missing_terms or not tost_absent or not double_minus_absent:
+if q_cites or q_refs or missing_terms or not tost_absent or not double_minus_absent or not false_an_yoo_claim_absent:
     raise SystemExit(
         f"PDF verification failed: q_cites={len(q_cites)}, q_refs={len(q_refs)}, "
-        f"missing_terms={missing_terms}, tost_absent={tost_absent}, double_minus_absent={double_minus_absent}"
+        f"missing_terms={missing_terms}, tost_absent={tost_absent}, "
+        f"double_minus_absent={double_minus_absent}, false_an_yoo_claim_absent={false_an_yoo_claim_absent}"
     )

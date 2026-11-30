@@ -189,8 +189,7 @@
     "org.apache.commons.math.optimization.fitting.GaussianFitter$ParameterGuesser$1:331": "org.apache.commons.math.optimization.fitting.GaussianFitter$ParameterGuesser$1#compare(Lorg/apache/commons/math/optimization/fitting/WeightedObservedPoint;Lorg/apache/commons/math/optimization/fitting/WeightedObservedPoint;)I"
   },
   "faulty_methods": [
-    "org.apache.commons.math.optimization.fitting.GaussianFitter#fit()[D",
-    "org.apache.commons.math.optimization.fitting.GaussianFitter#fit([D)[D"
+    "org.apache.commons.math.optimization.fitting.GaussianFitter#fit()[D"
   ],
   "baseline_matrix": [
     [

@@ -45,5 +45,7 @@ docs/thesis/*.toc
 # Private research playbooks & notes
 cs91000_complete_research_execution_playbook.md
 *playbook*.md
+audit-1.md
+FIX_PLAN.md
 
 

@@ -979,10 +979,7 @@
     "org.apache.commons.math.util.MathUtils$OrderDirection:1810": "org.apache.commons.math.util.MathUtils$OrderDirection#<clinit>()V"
   },
   "faulty_methods": [
-    "org.apache.commons.math.util.MathUtils#equals(DD)Z",
-    "org.apache.commons.math.util.MathUtils#equals(DDD)Z",
-    "org.apache.commons.math.util.MathUtils#equals(DDI)Z",
-    "org.apache.commons.math.util.MathUtils#equals([D[D)Z"
+    "org.apache.commons.math.util.MathUtils#equals(DD)Z"
   ],
   "baseline_matrix": [
     [

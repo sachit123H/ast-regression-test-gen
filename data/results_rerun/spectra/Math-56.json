@@ -155,8 +155,7 @@
     "org.apache.commons.math.util.MultidimensionalCounter$Iterator:154": "org.apache.commons.math.util.MultidimensionalCounter$Iterator#remove()V"
   },
   "faulty_methods": [
-    "org.apache.commons.math.util.MultidimensionalCounter#getCounts(I)[I",
-    "org.apache.commons.math.util.MultidimensionalCounter$Iterator#getCounts()[I"
+    "org.apache.commons.math.util.MultidimensionalCounter#getCounts(I)[I"
   ],
   "baseline_matrix": [
     [

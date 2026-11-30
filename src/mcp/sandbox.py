@@ -668,6 +668,7 @@ class PrefixSandbox:
             )
         except subprocess.TimeoutExpired:
             pass
+        shutil.rmtree(self.root / ".classes_instrumented", ignore_errors=True)
 
         return TestRunFeedback(
             compiled=True,

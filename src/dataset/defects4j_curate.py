@@ -285,17 +285,32 @@ def curate_defects4j(cfg: ExperimentConfig) -> Tuple[List[CuratedBug], Dict[str,
                 )
                 continue
 
-            # Verify triggering test fails on pre-fix and passes on post-fix
-            t_post = _run_d4j(
-                ["test", "-t", triggering[0]],
-                d4j,
-                cwd=post_dir,
-                timeout=cfg.tools.test_timeout_sec,
-                project=project,
-            )
-            if t_post.returncode != 0 or "Failing tests: 0" not in t_post.stdout:
+            # Audit-1 §5.8: each triggering test must fail on pre-fix and pass on post-fix.
+            bad_reason = None
+            for trig in triggering:
+                t_pre = _run_d4j(
+                    ["test", "-t", trig],
+                    d4j,
+                    cwd=pre_dir,
+                    timeout=cfg.tools.test_timeout_sec,
+                    project=project,
+                )
+                if "Failing tests: 0" in t_pre.stdout:
+                    bad_reason = f"pre-fix triggering test passed: {trig}"
+                    break
+                t_post = _run_d4j(
+                    ["test", "-t", trig],
+                    d4j,
+                    cwd=post_dir,
+                    timeout=cfg.tools.test_timeout_sec,
+                    project=project,
+                )
+                if t_post.returncode != 0 or "Failing tests: 0" not in t_post.stdout:
+                    bad_reason = f"post-fix triggering test did not pass: {trig}"
+                    break
+            if bad_reason:
                 exclusions["checkout_or_build_failed"].append(
-                    {"bug": bug_key, "reason": "post-fix triggering test did not pass"}
+                    {"bug": bug_key, "reason": bad_reason}
                 )
                 continue
 

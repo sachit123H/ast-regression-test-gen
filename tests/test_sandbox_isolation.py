@@ -1,6 +1,7 @@
 """Security & leakage isolation tests for PrefixSandbox (Proposal Sec. 4.3 + Aug 12 email)."""
 
 from pathlib import Path
+from types import SimpleNamespace
 import pytest
 
 from src.mcp.sandbox import (
@@ -146,3 +147,34 @@ def test_strip_triggering_test_walks_superclass_inheritance(tmp_path: Path):
     base_text = (pkg_dir / "BaseTest.java").read_text(encoding="utf-8")
     assert "REDACTED_TRIGGER_TEST" in base_text
     assert "assertEquals(1, 2)" not in base_text
+
+
+def test_run_test_removes_classes_instrumented_after_coverage(tmp_path: Path, monkeypatch):
+    (tmp_path / "src/test/java/org/demo").mkdir(parents=True)
+    sandbox = PrefixSandbox(
+        workspace_root=tmp_path,
+        dir_src_tests="src/test/java",
+        target_class_fqn="org.demo.Foo",
+        enclosing_method_start=1,
+        enclosing_method_end=10,
+    )
+
+    def fake_run(cmd, cwd=None, **kwargs):
+        if "coverage" in cmd:
+            inst_dir = Path(cwd) / ".classes_instrumented"
+            inst_dir.mkdir(exist_ok=True)
+            (inst_dir / "Foo.class").write_bytes(b"class")
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        if "test" in cmd:
+            return SimpleNamespace(returncode=0, stdout="Failing tests: 0\n", stderr="")
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr("src.mcp.sandbox.subprocess.run", fake_run)
+    fb = sandbox.run_test(
+        package_name="org.demo",
+        test_class_name="FooTest",
+        test_method_name="testBug",
+        java_source="package org.demo;\npublic class FooTest {}\n",
+    )
+    assert fb.compiled is True
+    assert not (tmp_path / ".classes_instrumented").exists()

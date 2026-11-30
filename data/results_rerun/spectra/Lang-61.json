@@ -1317,12 +1317,7 @@
     "org.apache.commons.lang.text.StrBuilder$StrBuilderWriter:2351": "org.apache.commons.lang.text.StrBuilder$StrBuilderWriter#write([CII)V"
   },
   "faulty_methods": [
-    "org.apache.commons.lang.text.StrBuilder#indexOf(C)I",
-    "org.apache.commons.lang.text.StrBuilder#indexOf(CI)I",
-    "org.apache.commons.lang.text.StrBuilder#indexOf(Ljava/lang/String;)I",
-    "org.apache.commons.lang.text.StrBuilder#indexOf(Ljava/lang/String;I)I",
-    "org.apache.commons.lang.text.StrBuilder#indexOf(Lorg/apache/commons/lang/text/StrMatcher;)I",
-    "org.apache.commons.lang.text.StrBuilder#indexOf(Lorg/apache/commons/lang/text/StrMatcher;I)I"
+    "org.apache.commons.lang.text.StrBuilder#indexOf(Ljava/lang/String;I)I"
   ],
   "baseline_matrix": [
     [

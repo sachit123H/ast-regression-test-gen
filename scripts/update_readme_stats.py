@@ -60,7 +60,7 @@ def _format_comparison_phrase(
     p_value: float | None = None,
     higher_is_better: bool = True,
 ) -> str:
-    """Format a directional comparison clause dynamically from actual values."""
+    """Format a statistical comparison clause dynamically from actual values."""
     suffix = f"; {test_note}" if test_note else ""
     if raw_fmt == ast_fmt or abs(raw_val - ast_val) < 1e-12:
         return f"both representations tied on {metric_label} ({raw_fmt}{suffix})"
@@ -73,7 +73,7 @@ def _format_comparison_phrase(
                 f"({ast_fmt} vs. {raw_fmt}{suffix})"
             )
         return (
-            f"AST edit scripts achieved higher {metric_label} than raw unified diffs "
+            f"no significant difference between AST edit scripts and raw unified diffs on {metric_label} "
             f"({ast_fmt} vs. {raw_fmt}{suffix})"
         )
     if is_sig:
@@ -82,8 +82,8 @@ def _format_comparison_phrase(
             f"({raw_fmt} vs. {ast_fmt}{suffix})"
         )
     return (
-        f"raw unified diffs achieved higher {metric_label} than AST edit scripts "
-        f"({raw_fmt} vs. {ast_fmt}{suffix})"
+        f"no significant difference between AST edit scripts and raw unified diffs on {metric_label} "
+        f"({ast_fmt} vs. {raw_fmt}{suffix})"
     )
 
 
@@ -99,8 +99,17 @@ def _describe_project_breakdown(
     for proj in projects:
         ps = by_proj_s.get(proj, {})
         pl = by_proj_l.get(proj, {})
-        rs, as_ = ps.get("raw_rate", 0.0) * 100, ps.get("ast_rate", 0.0) * 100
-        rl, al = pl.get("raw_rate", 0.0) * 100, pl.get("ast_rate", 0.0) * 100
+
+        def _exact_pct(d: Dict[str, Any], count_key: str, rate_key: str) -> float:
+            n_tot = d.get("n_total", 0)
+            if count_key in d and n_tot:
+                return d[count_key] / n_tot * 100.0
+            return d.get(rate_key, 0.0) * 100.0
+
+        rs = _exact_pct(ps, "raw_valid", "raw_rate")
+        as_ = _exact_pct(ps, "ast_valid", "ast_rate")
+        rl = _exact_pct(pl, "raw_valid", "raw_rate")
+        al = _exact_pct(pl, "ast_valid", "ast_rate")
 
         def _winner_and_vals(rv: float, av: float) -> Tuple[str, str]:
             r_s, a_s = f"{rv:.1f}%", f"{av:.1f}%"
@@ -117,13 +126,13 @@ def _describe_project_breakdown(
                 if w_s == "tie":
                     clauses.append(f"on {proj}, both tied on strict ({v_s}) and LIBRO ({v_l})")
                 else:
-                    clauses.append(f"on {proj}, {w_s} led on both strict ({v_s}) and LIBRO ({v_l})")
+                    clauses.append(f"on {proj}, {w_s} had higher numeric rate on strict ({v_s}) and LIBRO ({v_l}) (n.s.)")
             else:
-                s_part = f"tied on strict ({v_s})" if w_s == "tie" else f"{w_s} led on strict ({v_s})"
-                l_part = f"tied on LIBRO ({v_l})" if w_l == "tie" else f"{w_l} led on LIBRO ({v_l})"
-                clauses.append(f"on {proj}, {s_part} and {l_part}")
+                s_part = f"tied on strict ({v_s})" if w_s == "tie" else f"{w_s} had higher numeric rate on strict ({v_s})"
+                l_part = f"tied on LIBRO ({v_l})" if w_l == "tie" else f"{w_l} had higher numeric rate on LIBRO ({v_l})"
+                clauses.append(f"on {proj}, {s_part} and {l_part} (n.s.)")
         else:
-            s_part = f"tied on strict ({v_s})" if w_s == "tie" else f"{w_s} led on strict ({v_s})"
+            s_part = f"tied on strict ({v_s})" if w_s == "tie" else f"{w_s} had higher numeric rate on strict ({v_s}) (n.s.)"
             clauses.append(f"on {proj}, {s_part}")
     return "By project: " + "; ".join(clauses) + "."
 
@@ -154,11 +163,16 @@ def render_empirical_section(
     ast_l_cnt = rq1_l["both_valid"] + rq1_l["ast_only_valid"]
 
     n_paired = rq2_o["n_paired"]
+    n_diff_ochiai = rq2_sign["n_positive_ast"] + rq2_sign["n_negative_raw"]
+    n_ties_ochiai = rq2_sign["n_exact_ties"]
     paired_counts = (
         f"{rq2_sign['n_positive_ast']} AST wins / "
-        f"{rq2_sign['n_exact_ties']} ties / "
+        f"{n_ties_ochiai} ties / "
         f"{rq2_sign['n_negative_raw']} raw wins"
     )
+    n_diff_dstar = rq2_d.get("n_positive_diffs", 0) + rq2_d.get("n_negative_diffs", 0)
+    n_diff_dap = rq2_ap.get("n_positive_diffs", 0) + rq2_ap.get("n_negative_diffs", 0)
+    n_diff_exp = rq2_exp.get("n_positive_diffs", 0) + rq2_exp.get("n_negative_diffs", 0)
 
     acc3 = rq2_acc.get("acc@3", {})
     if acc3:
@@ -204,19 +218,19 @@ def render_empirical_section(
         ast_tok_cell = "N/A"
         tok_comp_cell = "---"
 
-    # Dynamic bolding for RQ1 and RQ2 table cells (higher is better)
+    # Dynamic formatting for RQ1 and RQ2 table cells (use exact counts for percentages to avoid float rounding artifacts)
     raw_s_pct_md, ast_s_pct_md = _bold_md_pair(
         rq1_s["raw_rate"],
         rq1_s["ast_rate"],
-        f"{rq1_s['raw_rate']*100:.1f}%",
-        f"{rq1_s['ast_rate']*100:.1f}%",
+        f"{raw_s_cnt / max(1, n_total) * 100:.1f}%",
+        f"{ast_s_cnt / max(1, n_total) * 100:.1f}%",
         higher_is_better=True,
     )
     raw_l_pct_md, ast_l_pct_md = _bold_md_pair(
         rq1_l["raw_rate"],
         rq1_l["ast_rate"],
-        f"{rq1_l['raw_rate']*100:.1f}%",
-        f"{rq1_l['ast_rate']*100:.1f}%",
+        f"{raw_l_cnt / max(1, n_total) * 100:.1f}%",
+        f"{ast_l_cnt / max(1, n_total) * 100:.1f}%",
         higher_is_better=True,
     )
     raw_fdg_o_md, ast_fdg_o_md = _bold_md_pair(
@@ -363,8 +377,8 @@ def render_empirical_section(
         "strict assertion validity",
         rq1_s["raw_rate"] * 100,
         rq1_s["ast_rate"] * 100,
-        f"{rq1_s['raw_rate']*100:.1f}% [{raw_s_cnt}/{n_total}]",
-        f"{rq1_s['ast_rate']*100:.1f}% [{ast_s_cnt}/{n_total}]",
+        f"{raw_s_cnt / max(1, n_total) * 100:.1f}% [{raw_s_cnt}/{n_total}]",
+        f"{ast_s_cnt / max(1, n_total) * 100:.1f}% [{ast_s_cnt}/{n_total}]",
         test_note=f"McNemar $p = {rq1_s['p_value']:.4f}$",
         p_value=rq1_s["p_value"],
         higher_is_better=True,
@@ -373,8 +387,8 @@ def render_empirical_section(
         "LIBRO fail/pass validity",
         rq1_l["raw_rate"] * 100,
         rq1_l["ast_rate"] * 100,
-        f"{rq1_l['raw_rate']*100:.1f}% [{raw_l_cnt}/{n_total}]",
-        f"{rq1_l['ast_rate']*100:.1f}% [{ast_l_cnt}/{n_total}]",
+        f"{raw_l_cnt / max(1, n_total) * 100:.1f}% [{raw_l_cnt}/{n_total}]",
+        f"{ast_l_cnt / max(1, n_total) * 100:.1f}% [{ast_l_cnt}/{n_total}]",
         test_note=f"McNemar $p = {rq1_l['p_value']:.4f}$",
         p_value=rq1_l["p_value"],
         higher_is_better=True,
@@ -387,7 +401,7 @@ def render_empirical_section(
         rq2_o.get("ast_mean", 0.0),
         f"{rq2_o.get('raw_mean', 0.0):.4f}",
         f"{rq2_o.get('ast_mean', 0.0):.4f}",
-        test_note=f"$N_{{\\text{{paired}}}}={n_paired}$, {paired_counts}, Wilcoxon $p = {rq2_o.get('p_value', 1.0):.4f}$",
+        test_note=f"$N_{{\\text{{paired}}}}={n_paired}$, {n_diff_ochiai} of {n_paired} pairs differ [{paired_counts}], Wilcoxon $p = {rq2_o.get('p_value', 1.0):.4f}$",
         p_value=rq2_o.get("p_value", 1.0),
         higher_is_better=True,
     )
@@ -397,7 +411,7 @@ def render_empirical_section(
         rq2_exp.get("ast_mean", 0.0),
         f"{rq2_exp.get('raw_mean', 0.0):.4f}",
         f"{rq2_exp.get('ast_mean', 0.0):.4f}",
-        test_note=f"$N={n_total}$, Wilcoxon $p = {rq2_exp.get('p_value', 1.0):.4f}$",
+        test_note=f"$N={n_total}$, {n_diff_exp} of {n_total} pairs differ, Wilcoxon $p = {rq2_exp.get('p_value', 1.0):.4f}$",
         p_value=rq2_exp.get("p_value", 1.0),
         higher_is_better=True,
     )
@@ -418,13 +432,20 @@ def render_empirical_section(
 
     scope_desc = "pilot" if is_pilot else "clean rerun"
     summary_parts = [
-        f"{finding_prefix} In the {n_total}-bug {scope_desc}, {rq1_strict_clause}, while {rq1_libro_clause}.",
+        f"{finding_prefix} In the {n_total}-bug {scope_desc}, there is {rq1_strict_clause}, and {rq1_libro_clause}.",
     ]
     if proj_breakdown_clause:
         summary_parts.append(proj_breakdown_clause)
-    summary_parts.append(f"Over jointly valid pairs, {rq2_paired_clause}; {rq2_efdg_clause}.")
+    summary_parts.append(
+        f"Over jointly valid pairs, there is {rq2_paired_clause} (nearly all exact ties execute identical lines); there is {rq2_efdg_clause}."
+    )
     summary_parts.append(has_passing_note)
-    summary_paragraph = " ".join(summary_parts) + rq3_clause
+    request_settings_note = (
+        " The 150 original trials do not record the request settings. "
+        "The code sends `temperature=0` and `reasoning_effort=\"none\"` (`src/agent/llm_client.py:185-187`). "
+        "The trial files cannot show whether the API accepted both settings."
+    )
+    summary_paragraph = " ".join(summary_parts) + rq3_clause + request_settings_note
 
     lines = [
         START_MARKER,
@@ -437,13 +458,13 @@ def render_empirical_section(
         "",
         "| Metric | Raw Diff (Control) | AST Edit Script (Treatment) | Comparison / Statistical Test |",
         "|:-------|:-------------------|:----------------------------|:------------------------------|",
-        f"| **Strict Assertion Validity (Primary, RQ1)** | {raw_s_pct_md} ({raw_s_cnt}/{n_total}) | {ast_s_pct_md} ({ast_s_cnt}/{n_total}) | McNemar $p = {rq1_s['p_value']:.4f}$ |",
-        f"| **LIBRO Fail/Pass Validity (Secondary, RQ1)** | {raw_l_pct_md} ({raw_l_cnt}/{n_total}) | {ast_l_pct_md} ({ast_l_cnt}/{n_total}) | McNemar $p = {rq1_l['p_value']:.4f}$ |",
-        f"| **Mean FDG (Ochiai, Strict Paired, $N={n_paired}$)** | {raw_fdg_o_md} | {ast_fdg_o_md} | Wilcoxon $p = {rq2_o.get('p_value', 1.0):.4f}$, $\\hat{{A}}_{{12}} = {rq2_o.get('a12', 0.5):.3f}$ ({paired_counts}; sign $p = {rq2_sign.get('p_value_two_sided', 1.0):.4f}$) |",
-        f"| **Mean FDG (DStar $*=2$, Strict Paired, $N={n_paired}$)** | {raw_fdg_d_md} | {ast_fdg_d_md} | Wilcoxon $p = {rq2_d.get('p_value', 1.0):.4f}$, $\\hat{{A}}_{{12}} = {rq2_d.get('a12', 0.5):.3f}$ |",
-        f"| **Realised Mean $\\Delta\\text{{AP}}$ (Ochiai, $N={n_paired}$)** | {raw_dap_md} | {ast_dap_md} | Wilcoxon $p = {rq2_ap.get('p_value', 1.0):.4f}$, $\\hat{{A}}_{{12}} = {rq2_ap.get('a12', 0.5):.3f}$ |",
+        f"| **Strict Assertion Validity (Primary, RQ1)** | {raw_s_pct_md} ({raw_s_cnt}/{n_total}) | {ast_s_pct_md} ({ast_s_cnt}/{n_total}) | McNemar $p = {rq1_s['p_value']:.4f}$ (n.s.) |",
+        f"| **LIBRO Fail/Pass Validity (Secondary, RQ1)** | {raw_l_pct_md} ({raw_l_cnt}/{n_total}) | {ast_l_pct_md} ({ast_l_cnt}/{n_total}) | McNemar $p = {rq1_l['p_value']:.4f}$ (n.s.) |",
+        f"| **Mean FDG (Ochiai, Strict Paired, $N={n_paired}$)** | {raw_fdg_o_md} | {ast_fdg_o_md} | Wilcoxon $p = {rq2_o.get('p_value', 1.0):.4f}$ ({n_diff_ochiai} of {n_paired} pairs differ), $\\hat{{A}}_{{12}} = {rq2_o.get('a12', 0.5):.3f}$ ({paired_counts}; sign $p = {rq2_sign.get('p_value_two_sided', 1.0):.4f}$) |",
+        f"| **Mean FDG (DStar $*=2$, Strict Paired, $N={n_paired}$)** | {raw_fdg_d_md} | {ast_fdg_d_md} | Wilcoxon $p = {rq2_d.get('p_value', 1.0):.4f}$ ({n_diff_dstar} of {n_paired} pairs differ), $\\hat{{A}}_{{12}} = {rq2_d.get('a12', 0.5):.3f}$ |",
+        f"| **Realised Mean $\\Delta\\text{{AP}}$ (Ochiai, $N={n_paired}$)** | {raw_dap_md} | {ast_dap_md} | Wilcoxon $p = {rq2_ap.get('p_value', 1.0):.4f}$ ({n_diff_dap} of {n_paired} pairs differ), $\\hat{{A}}_{{12}} = {rq2_ap.get('a12', 0.5):.3f}$ |",
         f"| **Method acc@3 (Strict Paired, $N={n_paired}$)** | {acc3_raw} | {acc3_ast} | Baseline = {acc3_base} |",
-        f"| **Expected Diagnosability $E[\\text{{FDG}}]$ (Strict, $N={n_total}$)** | {raw_efdg_md} | {ast_efdg_md} | Wilcoxon $p = {rq2_exp.get('p_value', 1.0):.4f}$, $\\hat{{A}}_{{12}} = {rq2_exp.get('a12', 0.5):.3f}$ |",
+        f"| **Expected Diagnosability $E[\\text{{FDG}}]$ (Strict, $N={n_total}$)** | {raw_efdg_md} | {ast_efdg_md} | Wilcoxon $p = {rq2_exp.get('p_value', 1.0):.4f}$ ({n_diff_exp} of {n_total} pairs differ), $\\hat{{A}}_{{12}} = {rq2_exp.get('a12', 0.5):.3f}$ |",
         f"| **Mean Token Overhead (RQ3)** | {raw_tok_cell} | {ast_tok_cell} | {tok_comp_cell} |",
         "",
         summary_paragraph,

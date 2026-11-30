@@ -116,7 +116,41 @@ def main() -> None:
     ordered = [records_map[bk] for bk in bug_keys]
     cfg.paths.curated_manifest.write_text(json.dumps(ordered, indent=2), encoding="utf-8")
 
-    # Write clean 80-bug pre-rerun exclusion log (no API quota drops)
+    # Write clean 80-bug pre-rerun exclusion log (no API quota drops; counts derived from data)
+    gumtree_failed_bugs = excl.get("gumtree_parse_failed_bugs", [])
+    excl_lists = excl.get("exclusions", {})
+    base_breakdown = excl.get("project_breakdown", {})
+
+    def _project_stats(proj_short: str, proj_label: str) -> dict:
+        curated_cnt = sum(1 for r in ordered if r.get("project") == proj_short)
+        gt_cnt = sum(
+            1
+            for g in gumtree_failed_bugs
+            if str(g.get("bug_key", g.get("bug", ""))).startswith(f"{proj_short}-")
+        )
+        if excl_lists:
+            mm_cnt = sum(
+                1
+                for item in excl_lists.get("multi_file_or_multi_method", [])
+                if str(item.get("bug", item.get("bug_key", ""))).startswith(f"{proj_short}-")
+            )
+            bf_cnt = sum(
+                1
+                for item in excl_lists.get("checkout_or_build_failed", [])
+                if str(item.get("bug", item.get("bug_key", ""))).startswith(f"{proj_short}-")
+            )
+            scanned_cnt = curated_cnt + mm_cnt + gt_cnt + bf_cnt
+        else:
+            prev = base_breakdown.get(proj_label, {})
+            mm_cnt = int(prev.get("multi_method", 0))
+            scanned_cnt = curated_cnt + mm_cnt + gt_cnt
+        return {
+            "scanned": scanned_cnt,
+            "curated": curated_cnt,
+            "multi_method": mm_cnt,
+            "gumtree_failed": gt_cnt,
+        }
+
     excl_80 = {
         "total_scanned": excl["total_scanned"],
         "total_curated": len(ordered),
@@ -124,14 +158,14 @@ def main() -> None:
         "exclusion_counts": {
             "checkout_or_build_failed": excl["exclusion_counts"]["checkout_or_build_failed"],
             "multi_file_or_multi_method": excl["exclusion_counts"]["multi_file_or_multi_method"],
-            "gumtree_parse_failed": excl["exclusion_counts"]["gumtree_parse_failed"],
+            "gumtree_parse_failed": len(gumtree_failed_bugs) or excl["exclusion_counts"]["gumtree_parse_failed"],
             "no_triggering_tests": excl["exclusion_counts"]["no_triggering_tests"],
         },
         "project_breakdown": {
-            "Commons-Lang": {"scanned": 65, "curated": 40, "multi_method": 22, "gumtree_failed": 3},
-            "Commons-Math": {"scanned": 74, "curated": 40, "multi_method": 34, "gumtree_failed": 0},
+            "Commons-Lang": _project_stats("Lang", "Commons-Lang"),
+            "Commons-Math": _project_stats("Math", "Commons-Math"),
         },
-        "gumtree_parse_failed_bugs": excl.get("gumtree_parse_failed_bugs", []),
+        "gumtree_parse_failed_bugs": gumtree_failed_bugs,
     }
     cfg.paths.exclusion_log.write_text(json.dumps(excl_80, indent=2), encoding="utf-8")
     print(f"Saved {len(ordered)} curated bugs -> {cfg.paths.curated_manifest}")

@@ -5,9 +5,11 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import json
+import os
 import shutil
 import subprocess
 import sys
+import uuid
 from pathlib import Path
 from typing import List
 
@@ -90,6 +92,8 @@ def main() -> None:
         max_tokens=cfg.agent.max_tokens,
         api_base_url=cfg.agent.api_base_url,
     )
+    # Audit-1 §5.15: no post-fix checkout must exist on disk during the trials.
+    shutil.rmtree(cfg.paths.postfix_root, ignore_errors=True)
 
     for idx, bug in enumerate(bugs, start=1):
         bug_key = bug["bug_key"]
@@ -106,7 +110,10 @@ def main() -> None:
                     print(f"[RESUME] Skipping existing {out_path.name}")
                     continue
 
-                agent_work = cfg.paths.prefix_root / f"{bug_key}_agent_{cond}{suffix}"
+                agent_work = (
+                    cfg.paths.prefix_root
+                    / f"{bug_key}_agent_{cond}{suffix}_{os.getpid()}_{uuid.uuid4().hex[:8]}"
+                )
                 sandbox = PrefixSandbox.materialize_clean(
                     raw_prefix_checkout=raw_pre_dir,
                     agent_workspace_dir=agent_work,

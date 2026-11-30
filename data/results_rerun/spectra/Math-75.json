@@ -267,10 +267,6 @@
     "org.apache.commons.math.stat.Frequency$NaturalComparator:561": "org.apache.commons.math.stat.Frequency$NaturalComparator#compare(Ljava/lang/Comparable;Ljava/lang/Comparable;)I"
   },
   "faulty_methods": [
-    "org.apache.commons.math.stat.Frequency#getPct(C)D",
-    "org.apache.commons.math.stat.Frequency#getPct(I)D",
-    "org.apache.commons.math.stat.Frequency#getPct(J)D",
-    "org.apache.commons.math.stat.Frequency#getPct(Ljava/lang/Comparable;)D",
     "org.apache.commons.math.stat.Frequency#getPct(Ljava/lang/Object;)D"
   ],
   "baseline_matrix": [

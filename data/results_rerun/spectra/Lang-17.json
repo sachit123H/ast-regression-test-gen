@@ -71,7 +71,6 @@
     "org.apache.commons.lang3.text.translate.CharSequenceTranslator:117": "org.apache.commons.lang3.text.translate.CharSequenceTranslator#with([Lorg/apache/commons/lang3/text/translate/CharSequenceTranslator;)Lorg/apache/commons/lang3/text/translate/CharSequenceTranslator;"
   },
   "faulty_methods": [
-    "org.apache.commons.lang3.text.translate.CharSequenceTranslator#translate(Ljava/lang/CharSequence;)Ljava/lang/String;",
     "org.apache.commons.lang3.text.translate.CharSequenceTranslator#translate(Ljava/lang/CharSequence;Ljava/io/Writer;)V"
   ],
   "baseline_matrix": [

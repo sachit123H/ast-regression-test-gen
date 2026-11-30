@@ -62,6 +62,14 @@ class OracleVerdict:
         return asdict(self)
 
 
+# Audit-1 §5.12: fail() inside a catch block turns a project exception into an AssertionError.
+_CATCH_FAIL_RE = re.compile(r"catch\s*\([^)]*\)\s*\{[^{}]*\bfail\s*\(", re.S)
+
+
+def _fail_inside_catch(java_src: str) -> bool:
+    return bool(_CATCH_FAIL_RE.search(java_src))
+
+
 def classify_harness_prefix_failure(
     failing_log: str,
     test_class_simple_name: str,
@@ -471,6 +479,8 @@ def evaluate_differential_oracle(
         )
 
         valid_strict = harness_ftype == "assertion_failure" and postfix_all_pass
+        if valid_strict and _fail_inside_catch(java_src):
+            valid_strict = False  # the label becomes VALID_EXCEPTION at line 483
         valid_differential = (
             harness_ftype in {"assertion_failure", "sut_runtime_exception"}
             and postfix_all_pass

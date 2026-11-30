@@ -355,8 +355,7 @@
     "org.apache.commons.lang.StringEscapeUtils:658": "org.apache.commons.lang.StringEscapeUtils#unescapeXml(Ljava/lang/String;)Ljava/lang/String;"
   },
   "faulty_methods": [
-    "org.apache.commons.lang.StringEscapeUtils#escapeJavaStyleString(Ljava/io/Writer;Ljava/lang/String;Z)V",
-    "org.apache.commons.lang.StringEscapeUtils#escapeJavaStyleString(Ljava/lang/String;Z)Ljava/lang/String;"
+    "org.apache.commons.lang.StringEscapeUtils#escapeJavaStyleString(Ljava/io/Writer;Ljava/lang/String;Z)V"
   ],
   "baseline_matrix": [
     [

@@ -117,10 +117,7 @@
     "org.apache.commons.math3.util.ContinuedFraction:95": "org.apache.commons.math3.util.ContinuedFraction#evaluate(DI)D"
   },
   "faulty_methods": [
-    "org.apache.commons.math3.util.ContinuedFraction#evaluate(D)D",
-    "org.apache.commons.math3.util.ContinuedFraction#evaluate(DD)D",
-    "org.apache.commons.math3.util.ContinuedFraction#evaluate(DDI)D",
-    "org.apache.commons.math3.util.ContinuedFraction#evaluate(DI)D"
+    "org.apache.commons.math3.util.ContinuedFraction#evaluate(DDI)D"
   ],
   "baseline_matrix": [
     [

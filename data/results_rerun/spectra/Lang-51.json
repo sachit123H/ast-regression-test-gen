@@ -327,12 +327,7 @@
     "org.apache.commons.lang.BooleanUtils:939": "org.apache.commons.lang.BooleanUtils#xor([Z)Z"
   },
   "faulty_methods": [
-    "org.apache.commons.lang.BooleanUtils#toBoolean(I)Z",
-    "org.apache.commons.lang.BooleanUtils#toBoolean(III)Z",
-    "org.apache.commons.lang.BooleanUtils#toBoolean(Ljava/lang/Boolean;)Z",
-    "org.apache.commons.lang.BooleanUtils#toBoolean(Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;)Z",
-    "org.apache.commons.lang.BooleanUtils#toBoolean(Ljava/lang/String;)Z",
-    "org.apache.commons.lang.BooleanUtils#toBoolean(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z"
+    "org.apache.commons.lang.BooleanUtils#toBoolean(Ljava/lang/String;)Z"
   ],
   "baseline_matrix": [
     [

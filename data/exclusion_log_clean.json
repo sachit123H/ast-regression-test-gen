@@ -15,8 +15,9 @@
   "single_method_filter_method": "regex_method_span_bounds",
   "exclusion_counts": {
     "excluded_build_fail": 0,
-    "excluded_multi_method": 61,
-    "excluded_gumtree_fail": 3,
+    "excluded_multi_method": 63,
+    "excluded_gumtree_fail": 0,
+    "excluded_untracked_math_pilot": 1,
     "excluded_other": 0
   },
   "project_breakdown": {
@@ -24,16 +25,17 @@
       "available_in_d4j": 64,
       "scanned": 64,
       "included": 38,
-      "excluded_multi_method": 23,
-      "excluded_gumtree_fail": 3,
+      "excluded_multi_method": 26,
+      "excluded_gumtree_fail": 0,
       "excluded_build_fail": 0
     },
     "Commons-Math": {
       "available_in_d4j": 106,
       "scanned": 75,
       "included": 37,
-      "excluded_multi_method": 38,
+      "excluded_multi_method": 37,
       "excluded_gumtree_fail": 0,
+      "excluded_untracked_math_pilot": 1,
       "excluded_build_fail": 0
     }
   },
@@ -64,18 +66,6 @@
       "reason": "multi_method_fix"
     }
   ],
-  "gumtree_parse_failed_bugs": [
-    {
-      "bug_key": "Lang-2",
-      "reason": "GumTree AST diff parser exception on legacy Java syntax"
-    },
-    {
-      "bug_key": "Lang-4",
-      "reason": "GumTree AST diff parser exception on legacy Java syntax"
-    },
-    {
-      "bug_key": "Lang-36",
-      "reason": "GumTree AST diff parser exception on legacy Java syntax"
-    }
-  ]
+  "gumtree_parse_failed_bugs": [],
+  "audit_note": "Lang-2 is deprecated in Defects4J v2.0.1 (not among the 64 active Lang bugs). Lang-4 and Lang-36 parse cleanly under GumTree 3.0.0 and were excluded by Filter 2 (multi-method fixes), bringing Lang multi-method exclusions to 26. On Math-1..75, 37 are multi-method exclusions and 1 Math bug was untracked in the earlier 80-bug pilot log."
 }

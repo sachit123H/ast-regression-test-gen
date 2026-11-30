@@ -48,6 +48,6 @@ evaluation:
   strict_assertion_only: true                # Proposal Sec. 4.5 strict assertion validity primary
   oracle_repeats: 2
   include_passing_baseline_tests: true
-  fdg_use_full_relevant_suite: true
+  fdg_use_full_relevant_suite: false
   fdg_max_passing_tests: 50
-  fdg_suite_timeout_sec: 300
+  fdg_suite_timeout_sec: 1000000

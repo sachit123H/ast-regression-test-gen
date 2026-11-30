@@ -108,6 +108,78 @@ def test_find_faulty_methods_constructor_and_fallback():
     assert "org.demo.Fraction#<init>(D)V" in matched3
 
 
+def test_find_faulty_methods_excludes_overloads():
+    line_to_method = {
+        "org.demo.Calc:10": "org.demo.Calc#add(II)I",
+        "org.demo.Calc:11": "org.demo.Calc#add(II)I",
+        "org.demo.Calc:20": "org.demo.Calc#add(DD)D",
+        "org.demo.Calc:21": "org.demo.Calc#add(DD)D",
+    }
+    matched = _find_faulty_methods("org.demo.Calc", "add", line_to_method, 20, 22)
+    assert matched == {"org.demo.Calc#add(DD)D"}
+
+
+def test_oracle_reclassifies_fail_inside_catch_as_valid_exception(tmp_path: Path, monkeypatch):
+    bug, trial, pre_dir, post_dir = _make_oracle_bug_and_dirs(tmp_path)
+    trial["final_java_source"] = (
+        "package org.apache.commons.lang3;\n"
+        "import org.junit.Test;\n"
+        "import static org.junit.Assert.fail;\n"
+        "public class AgentGeneratedBRTTest {\n"
+        "  @Test public void testReproduceBug() {\n"
+        "    try { StringUtils.equals(\"a\", \"b\"); } catch (Exception e) { fail(e.getMessage()); }\n"
+        "  }\n"
+        "}\n"
+    )
+
+    def fake_run(cmd, cwd=None, **kwargs):
+        if "compile" in cmd:
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        if "pre" in str(cwd):
+            (Path(cwd) / "failing_tests").write_text(
+                "--- org.apache.commons.lang3.AgentGeneratedBRTTest::testReproduceBug\n"
+                "java.lang.AssertionError: boom\n"
+                "\tat org.junit.Assert.fail(Assert.java:88)\n"
+                "\tat org.apache.commons.lang3.AgentGeneratedBRTTest.testReproduceBug(AgentGeneratedBRTTest.java:6)\n",
+                encoding="utf-8",
+            )
+            return SimpleNamespace(returncode=1, stdout="Failing tests: 1\n", stderr="")
+        return SimpleNamespace(returncode=0, stdout="Failing tests: 0\n", stderr="")
+
+    monkeypatch.setattr("src.evaluation.oracle.subprocess.run", fake_run)
+    verdict = evaluate_differential_oracle(
+        bug=bug,
+        trial=trial,
+        postfix_checkout_dir=post_dir,
+        prefix_checkout_dir=pre_dir,
+        oracle_repeats=2,
+    )
+    assert verdict.classification == "VALID_EXCEPTION"
+    assert verdict.is_valid_strict_assertion is False
+    assert verdict.is_valid_libro is True
+
+    # Expected-exception pattern (fail() BEFORE catch) remains strict-valid
+    trial["final_java_source"] = (
+        "package org.apache.commons.lang3;\n"
+        "import org.junit.Test;\n"
+        "import static org.junit.Assert.fail;\n"
+        "public class AgentGeneratedBRTTest {\n"
+        "  @Test public void testReproduceBug() {\n"
+        "    try { StringUtils.equals(\"a\", \"b\"); fail(\"expected\"); } catch (IllegalArgumentException e) {}\n"
+        "  }\n"
+        "}\n"
+    )
+    verdict2 = evaluate_differential_oracle(
+        bug=bug,
+        trial=trial,
+        postfix_checkout_dir=post_dir,
+        prefix_checkout_dir=pre_dir,
+        oracle_repeats=2,
+    )
+    assert verdict2.classification == "VALID_ASSERTION"
+    assert verdict2.is_valid_strict_assertion is True
+
+
 def _make_oracle_bug_and_dirs(tmp_path: Path):
     pre_dir = tmp_path / "pre"
     post_dir = tmp_path / "post"

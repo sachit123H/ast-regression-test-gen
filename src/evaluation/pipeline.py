@@ -221,6 +221,21 @@ def _find_faulty_methods(
     method_end: int = 1,
 ) -> Set[str]:
     """Match the ground-truth faulty method key(s) in Cobertura's method naming."""
+    # AUDIT-1 PATCH: match by the manifest line span, not by name prefix (no overload widening).
+    # Keep the method(s) of the target class (or its inner classes) with the most lines in the span.
+    if method_start <= method_end:
+        hits: Dict[str, int] = {}
+        for elem, m_key in line_to_method.items():
+            c_name, _, ln = elem.rpartition(":")
+            if not ln.isdigit():
+                continue
+            if c_name != target_class_fqn and not c_name.startswith(f"{target_class_fqn}$"):
+                continue
+            if method_start <= int(ln) <= method_end and not m_key.endswith("#<clinit>()V"):
+                hits[m_key] = hits.get(m_key, 0) + 1
+        if hits:
+            best = max(hits.values())
+            return {m for m, k in hits.items() if k == best}
     matched: Set[str] = set()
     simple_class = target_class_fqn.split(".")[-1].split("$")[-1]
     candidate_names = {enclosing_method_name}

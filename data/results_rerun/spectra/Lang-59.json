@@ -1317,7 +1317,6 @@
     "org.apache.commons.lang.text.StrBuilder$StrBuilderWriter:2351": "org.apache.commons.lang.text.StrBuilder$StrBuilderWriter#write([CII)V"
   },
   "faulty_methods": [
-    "org.apache.commons.lang.text.StrBuilder#appendFixedWidthPadRight(IIC)Lorg/apache/commons/lang/text/StrBuilder;",
     "org.apache.commons.lang.text.StrBuilder#appendFixedWidthPadRight(Ljava/lang/Object;IC)Lorg/apache/commons/lang/text/StrBuilder;"
   ],
   "baseline_matrix": [
