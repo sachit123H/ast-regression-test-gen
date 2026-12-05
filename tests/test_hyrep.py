@@ -89,3 +89,33 @@ AST Edit Operations (8):
     assert "@@ -10,3 +10,4 @@ [AST: INSERT ThrowStatement" in hyrep
     assert "@@ -40,2 +41,3 @@ [AST: INSERT ReturnStatement" in hyrep
     assert "[AST-Node: ReturnStatement -> ConditionalExpression]" in hyrep
+
+
+def test_hyrep_parser_strips_pre_fix_location_tags():
+    from src.ast_diff.hyrep import parse_ast_action_summary_from_text
+
+    script = (
+        "File: A.java\nEnclosing Method: f\nAST Edit Operations (3):\n"
+        "  1. DELETE VariableDeclarationStatement :: `int w = 0;` [pre-fix line 3]\n"
+        "  2. INSERT ExpressionStatement into Block :: `log(x);` [pre-fix: inserted before line 5]\n"
+        "  3. INSERT Modifier(public) into TypeDeclaration [pre-fix lines 1-2]\n"
+    )
+    descs = parse_ast_action_summary_from_text(script)
+    assert descs[0] == "DELETE VariableDeclarationStatement :: `int w = 0;`"
+    assert descs[1] == "INSERT ExpressionStatement into Block :: `log(x);`"
+    assert descs[2] == "INSERT Modifier(public) into TypeDeclaration"
+
+
+def test_hyrep_same_output_for_action_objects_and_script_text():
+    from src.ast_diff.gumtree_normalizer import format_normalized_script
+
+    raw_diff = "--- a/A.java\n+++ b/A.java\n@@ -3,1 +3,1 @@\n-    int w = 0;\n+    int w = 1;\n"
+    acts = [
+        NormalizedASTAction(action="UPDATE", node_type="NumberLiteral", label="0", new_label="1",
+                            pre_line_start=3, pre_line_end=3),
+    ]
+    from_objects = generate_hyrep_diff(raw_diff, acts)
+    from_text = generate_hyrep_diff(raw_diff, format_normalized_script("A.java", "f", acts))
+    assert "[pre-fix line 3]" in format_normalized_script("A.java", "f", acts)
+    assert "[pre-fix" not in from_objects
+    assert from_objects == from_text

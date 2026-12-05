@@ -118,6 +118,15 @@ def extract_case_studies(cfg: ExperimentConfig) -> Path:
                 [
                     f"### {bk} (`{opaque_id}`)",
                     "",
+                    # Both arms received this pre-fix method in the prompt when
+                    # `agent.inline_enclosing_method` is true; show it so readers see the full input.
+                    f"**Pre-Fix Enclosing Method (`{bug_meta.get('enclosing_method', '')}`, "
+                    f"lines {bug_meta.get('enclosing_method_start', '?')}-{bug_meta.get('enclosing_method_end', '?')}; "
+                    f"inlined in both conditions: {bool(raw_trial.get('inline_enclosing_method', ast_trial.get('inline_enclosing_method', False)))}):**",
+                    "```java",
+                    str(bug_meta.get("enclosing_method_source", "")).strip("\n"),
+                    "```",
+                    "",
                     "**Raw Git Diff:**",
                     "```diff",
                     str(bug_meta.get("raw_diff", "")).strip(),

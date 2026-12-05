@@ -143,6 +143,7 @@ def render_empirical_section(
     eval_meta: Dict[str, Any] | None = None,
     run_meta: Dict[str, Any] | None = None,
     config_data: Dict[str, Any] | None = None,
+    trials_metadata_verified: bool | None = None,
 ) -> str:
     rq1_s = summary["rq1_strict_assertion_validity"]
     rq1_l = summary["rq1_libro_validity"]
@@ -321,9 +322,13 @@ def render_empirical_section(
     details_paren = f"({', '.join(run_details)})"
     run_spec = f"`{model_name}` {details_paren}" if model_name else details_paren
 
+    has_tags = "fix2" in config_label.lower() or str(
+        (config_data or {}).get("paths", {}).get("curated_manifest", "")
+    ).endswith("curated_bugs_tagged.json")
     if filter_header is True and inline_method is True:
+        tag_adj = ", location-tagged" if has_tags else ""
         rep_desc = (
-            " using non-lossy, literal-preserving GumTree AST edit scripts "
+            f" using non-lossy, literal-preserving{tag_adj} GumTree AST edit scripts "
             "(header-noise filtered) and inlined pre-fix enclosing method context"
         )
     elif filter_header is True and inline_method is False:
@@ -440,11 +445,17 @@ def render_empirical_section(
         f"Over jointly valid pairs, there is {rq2_paired_clause} (nearly all exact ties execute identical lines); there is {rq2_efdg_clause}."
     )
     summary_parts.append(has_passing_note)
-    request_settings_note = (
-        " The 150 original trials do not record the request settings. "
-        "The code sends `temperature=0` and `reasoning_effort=\"none\"` (`src/agent/llm_client.py:185-187`). "
-        "The trial files cannot show whether the API accepted both settings."
-    )
+    if trials_metadata_verified is True:
+        request_settings_note = (
+            f" All {n_trials} trials record `llm_request_metadata` confirming "
+            f"`temperature={temperature}` and `reasoning_effort=\"none\"` with zero fallback removals."
+        )
+    else:
+        request_settings_note = (
+            " The 150 original trials do not record the request settings. "
+            "The code sends `temperature=0` and `reasoning_effort=\"none\"` (`src/agent/llm_client.py:185-187`). "
+            "The trial files cannot show whether the API accepted both settings."
+        )
     summary_paragraph = " ".join(summary_parts) + rq3_clause + request_settings_note
 
     lines = [
@@ -507,12 +518,24 @@ def update_readme(
         config_data = _load_yaml_dict(resolved_config_path)
         config_data["_config_path"] = str(resolved_config_path).replace("\\", "/")
 
+    trials_dir = eval_meta_path.parent / "trials"
+    trials_metadata_verified: bool | None = None
+    if trials_dir.is_dir():
+        trial_files = sorted(trials_dir.glob("*.json"))
+        if trial_files:
+            trials_metadata_verified = all(
+                bool((json.loads(tf.read_text(encoding="utf-8")).get("llm_request_metadata") or {}).get("effective_kwargs"))
+                and not (json.loads(tf.read_text(encoding="utf-8")).get("llm_request_metadata") or {}).get("fallback_dropped_params")
+                for tf in trial_files
+            )
+
     new_block = render_empirical_section(
         summary,
         exclusion_log,
         eval_meta=eval_meta,
         run_meta=run_meta,
         config_data=config_data,
+        trials_metadata_verified=trials_metadata_verified,
     )
     text = readme_path.read_text(encoding="utf-8")
 

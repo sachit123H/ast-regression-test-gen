@@ -34,6 +34,10 @@ _HEADER_NOISE_LINE_RE = re.compile(
 )
 
 
+# Pre-fix location suffix added by `NormalizedASTAction.location_tag()`
+_LOCATION_TAG_RE = re.compile(r"\s+\[pre-fix(?: lines? \d+(?:-\d+)?|: inserted before line \d+)\]$")
+
+
 def _filter_noise_descriptors(descriptors: List[str]) -> List[str]:
     """Cancel balanced phantom TypeDeclaration header lines from serialized AST scripts."""
     ins_counts: Counter[Tuple[str, str]] = Counter()
@@ -89,9 +93,9 @@ def parse_ast_action_summary_from_text(ast_edit_script: str) -> List[str]:
         # Lines starting with numbered actions e.g. "1. UPDATE InfixExpression: ..."
         m = re.match(r"^\d+\.\s*(.+)$", line)
         if m:
-            descriptors.append(m.group(1).strip())
+            descriptors.append(_LOCATION_TAG_RE.sub("", m.group(1)).strip())
         elif line.startswith(("INSERT", "DELETE", "UPDATE", "MOVE")):
-            descriptors.append(line)
+            descriptors.append(_LOCATION_TAG_RE.sub("", line).strip())
     return _filter_noise_descriptors(descriptors)
 
 
@@ -216,7 +220,8 @@ def generate_hyrep_diff(
         descriptors = parse_ast_action_summary_from_text(ast_actions_or_script)
     else:
         clean_actions = filter_phantom_header_noise(ast_actions_or_script)
-        descriptors = [a.format_line() for a in clean_actions]
+        # Same descriptors as the text path above: no pre-fix location suffix
+        descriptors = [_LOCATION_TAG_RE.sub("", a.format_line()).strip() for a in clean_actions]
 
     lines = raw_diff.splitlines()
     hunk_spans = _split_diff_hunks(lines)

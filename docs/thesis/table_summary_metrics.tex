@@ -8,16 +8,16 @@
 \toprule
 Evaluation Dimension & Metric / Scope & Raw Diff & AST Edit & Statistical Test / Counts \\
 \midrule
-\multirow{2}{*}{\textbf{RQ1: BRT Validity}} & \textbf{Strict Assertion-Only (Primary)}, $N=75$ & 49.3\% (37/75) & \textbf{53.3\%} (40/75) & McNemar $p = 0.6072$ \\
- & LIBRO Fail/Pass (Secondary), $N=75$ & 64.0\% (48/75) & \textbf{68.0\%} (51/75) & McNemar $p = 0.6636$ \\
+\multirow{2}{*}{\textbf{RQ1: BRT Validity}} & \textbf{Strict Assertion-Only (Primary)}, $N=75$ & \textbf{50.7\%} (38/75) & 45.3\% (34/75) & McNemar $p = 0.4545$ \\
+ & LIBRO Fail/Pass (Secondary), $N=75$ & \textbf{65.3\%} (49/75) & 54.7\% (41/75) & McNemar $p = 0.1153$ \\
 \midrule
-\multirow{4}{*}{\textbf{RQ2: Diagnostic Quality}} & Ochiai FDG (Strict Paired, $N=31$) & 0.5157 & 0.5136 & Wilcoxon $p = 0.4990$, counts 3/24/4 \\
- & DStar FDG (Strict Paired, $N=31$) & 0.5021 & 0.5000 & Wilcoxon $p = 0.3980$ ($\hat{A}_{12} = 0.484$) \\
- & Realized $\Delta$AP (Ochiai, $N=31$) & +0.1347 & +0.1213 & Wilcoxon $p = 0.6547$ ($\hat{A}_{12} = 0.500$) \\
- & \textbf{Expected Diagnosability $E[\text{FDG}]$ (Strict, $N=75$)} & 0.2540 & \textbf{0.2677} & Wilcoxon $p = 0.6849$ ($\hat{A}_{12} = 0.513$) \\
+\multirow{4}{*}{\textbf{RQ2: Diagnostic Quality}} & Ochiai FDG (Strict Paired, $N=28$) & 0.5162 & 0.5159 & Wilcoxon $p = 0.8658$, counts 4/21/3 \\
+ & DStar FDG (Strict Paired, $N=28$) & 0.5018 & 0.5011 & Wilcoxon $p = 0.7353$ ($\hat{A}_{12} = 0.518$) \\
+ & Realized $\Delta$AP (Ochiai, $N=28$) & +0.1875 & +0.1845 & Wilcoxon $p = 0.3173$ ($\hat{A}_{12} = 0.482$) \\
+ & \textbf{Expected Diagnosability $E[\text{FDG}]$ (Strict, $N=75$)} & \textbf{0.2559} & 0.2335 & Wilcoxon $p = 0.4291$ ($\hat{A}_{12} = 0.480$) \\
 \midrule
-\multirow{2}{*}{\textbf{RQ3: Efficiency \& Iterations}} & Mean Token Overhead / Bug & \textbf{18,057} & 21,976 & $+21.7\%$ overhead for AST \\
- & Mean Iteration Attempts / Bug & 2.09 & 2.21 & 5-retry budget \\
+\multirow{2}{*}{\textbf{RQ3: Efficiency \& Iterations}} & Mean Token Overhead / Bug & \textbf{18,125} & 20,544 & $+13.3\%$ overhead for AST \\
+ & Mean Iteration Attempts / Bug & 2.00 & 2.20 & 5-retry budget \\
 \bottomrule
 \end{tabular}%
 }

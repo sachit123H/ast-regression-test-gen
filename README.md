@@ -45,12 +45,14 @@ ast-regression-test-gen/
 ├── pyproject.toml           # Python project metadata
 ├── requirements.txt         # Python dependencies
 ├── configs/
-│   ├── pilot_65.yaml        # Initial 65-bug pilot config + passing-test FDG evaluation
-│   └── experiment.yaml      # Full 80-bug rerun config (patched AST + inline method + 3 repeats)
-├── data/                    # Dataset artifacts (curated_bugs*.json, exclusion_log*.json, multi_swe_java.json)
+│   ├── pilot_65.yaml          # Initial 65-bug pilot config
+│   ├── experiment.yaml        # 75-bug clean rerun config (Audit-1 baseline & harness fixes)
+│   └── experiment_fix2.yaml   # Final Fix Plan 2 config (pre-fix AST location tags)
+├── data/                      # Dataset artifacts (curated_bugs*.json, exclusion_log*.json, results_fix2/)
 ├── docs/
-│   ├── figures/             # LaTeX tables (table_rq1.tex, table_rq2.tex, table_summary_metrics.tex) and 300-DPI plots
-│   └── thesis/              # Complete graduation research thesis (thesis.tex, references.bib, thesis.pdf)
+│   ├── figures/               # Active LaTeX tables & 300-DPI plots (synced from figures_fix2/)
+│   ├── figures_fix2/          # Fix Plan 2 tables, plots, and statistical_summary.json
+│   └── thesis/                # Complete graduation research thesis (thesis.tex, references.bib, thesis.pdf)
 ├── scripts/
 │   ├── audit_normalizer_80.py   # Verifies patched GumTree normalizer across all 80 curated bugs
 │   ├── audit_valid_tests.py     # Audits all generated valid tests and flags degenerate helpers
@@ -129,31 +131,31 @@ make analyze                 # Statistical tests, LaTeX tables, 300-DPI plots, a
 <!-- BEGIN_AUTOGEN_RESULTS -->
 ## Empirical Results Summary (Full 75-Bug Rerun)
 
-Evaluated on $N=75$ Defects4J single-method bugs across Apache Commons-Lang (38 bugs) and Commons-Math (37 bugs) with `gpt-5.2` (temperature 0.0, 150 total trials, `configs/experiment.yaml`) using non-lossy, literal-preserving GumTree AST edit scripts (header-noise filtered) and inlined pre-fix enclosing method context, curated cleanly from 139 scanned Defects4J bugs (63 multi-method exclusions, 0 GumTree parse failures, 0 execution aborts):
+Evaluated on $N=75$ Defects4J single-method bugs across Apache Commons-Lang (38 bugs) and Commons-Math (37 bugs) with `gpt-5.2` (temperature 0.0, 150 total trials, `configs/experiment_fix2.yaml`) using non-lossy, literal-preserving, location-tagged GumTree AST edit scripts (header-noise filtered) and inlined pre-fix enclosing method context, curated cleanly from 139 scanned Defects4J bugs (63 multi-method exclusions, 0 GumTree parse failures, 0 execution aborts):
 
 | Metric | Raw Diff (Control) | AST Edit Script (Treatment) | Comparison / Statistical Test |
 |:-------|:-------------------|:----------------------------|:------------------------------|
-| **Strict Assertion Validity (Primary, RQ1)** | 49.3% (37/75) | **53.3%** (40/75) | McNemar $p = 0.6072$ (n.s.) |
-| **LIBRO Fail/Pass Validity (Secondary, RQ1)** | 64.0% (48/75) | **68.0%** (51/75) | McNemar $p = 0.6636$ (n.s.) |
-| **Mean FDG (Ochiai, Strict Paired, $N=31$)** | **0.5157** | 0.5136 | Wilcoxon $p = 0.4990$ (7 of 31 pairs differ), $\hat{A}_{12} = 0.484$ (3 AST wins / 24 ties / 4 raw wins; sign $p = 1.0000$) |
-| **Mean FDG (DStar $*=2$, Strict Paired, $N=31$)** | **0.5021** | 0.5000 | Wilcoxon $p = 0.3980$ (7 of 31 pairs differ), $\hat{A}_{12} = 0.484$ |
-| **Realised Mean $\Delta\text{AP}$ (Ochiai, $N=31$)** | **+0.1347** | +0.1213 | Wilcoxon $p = 0.6547$ (2 of 31 pairs differ), $\hat{A}_{12} = 0.500$ |
-| **Method acc@3 (Strict Paired, $N=31$)** | 25 ($\Delta = +2$) | **26** ($\Delta = +3$) | Baseline = 23 |
-| **Expected Diagnosability $E[\text{FDG}]$ (Strict, $N=75$)** | 0.2540 | **0.2677** | Wilcoxon $p = 0.6849$ (22 of 75 pairs differ), $\hat{A}_{12} = 0.513$ |
-| **Mean Token Overhead (RQ3)** | **18,057 tokens** | 21,976 tokens | **+21.7% overhead** with AST (2.09 vs. 2.21 attempts) |
+| **Strict Assertion Validity (Primary, RQ1)** | **50.7%** (38/75) | 45.3% (34/75) | McNemar $p = 0.4545$ (n.s.) |
+| **LIBRO Fail/Pass Validity (Secondary, RQ1)** | **65.3%** (49/75) | 54.7% (41/75) | McNemar $p = 0.1153$ (n.s.) |
+| **Mean FDG (Ochiai, Strict Paired, $N=28$)** | **0.5162** | 0.5159 | Wilcoxon $p = 0.8658$ (7 of 28 pairs differ), $\hat{A}_{12} = 0.518$ (4 AST wins / 21 ties / 3 raw wins; sign $p = 1.0000$) |
+| **Mean FDG (DStar $*=2$, Strict Paired, $N=28$)** | **0.5018** | 0.5011 | Wilcoxon $p = 0.7353$ (7 of 28 pairs differ), $\hat{A}_{12} = 0.518$ |
+| **Realised Mean $\Delta\text{AP}$ (Ochiai, $N=28$)** | **+0.1875** | +0.1845 | Wilcoxon $p = 0.3173$ (1 of 28 pairs differ), $\hat{A}_{12} = 0.482$ |
+| **Method acc@3 (Strict Paired, $N=28$)** | **23** ($\Delta = +1$) | 22 ($\Delta = +0$) | Baseline = 22 |
+| **Expected Diagnosability $E[\text{FDG}]$ (Strict, $N=75$)** | **0.2559** | 0.2335 | Wilcoxon $p = 0.4291$ (23 of 75 pairs differ), $\hat{A}_{12} = 0.480$ |
+| **Mean Token Overhead (RQ3)** | **18,125 tokens** | 20,544 tokens | **+13.3% overhead** with AST (2.00 vs. 2.20 attempts) |
 
-**Key Findings:** In the 75-bug clean rerun, there is no significant difference between AST edit scripts and raw unified diffs on strict assertion validity (53.3% [40/75] vs. 49.3% [37/75]; McNemar $p = 0.6072$), and no significant difference between AST edit scripts and raw unified diffs on LIBRO fail/pass validity (68.0% [51/75] vs. 64.0% [48/75]; McNemar $p = 0.6636$). By project: on Lang, AST had higher numeric rate on strict (50.0% vs. 42.1%) and LIBRO (71.1% vs. 63.2%) (n.s.); on Math, both tied on strict (56.8%) and LIBRO (64.9%). Over jointly valid pairs, there is no significant difference between AST edit scripts and raw unified diffs on paired Ochiai FDG (0.5136 vs. 0.5157; $N_{\text{paired}}=31$, 7 of 31 pairs differ [3 AST wins / 24 ties / 4 raw wins], Wilcoxon $p = 0.4990$) (nearly all exact ties execute identical lines); there is no significant difference between AST edit scripts and raw unified diffs on global $E[\text{FDG}]$ (0.2677 vs. 0.2540; $N=75$, 22 of 75 pairs differ, Wilcoxon $p = 0.6849$). Diagnostic FDG/SBFL spectra incorporate both `tests.trigger` failing tests and all verified passing tests discovered across `tests.relevant` (within the per-bug suite timeout). For RQ3 efficiency, AST edit scripts incurred +21.7% mean token overhead (21,976 vs. 18,057 tokens; 2.21 vs. 2.09 attempts). The 150 original trials do not record the request settings. The code sends `temperature=0` and `reasoning_effort="none"` (`src/agent/llm_client.py:185-187`). The trial files cannot show whether the API accepted both settings.
+**Key Findings:** In the 75-bug clean rerun, there is no significant difference between AST edit scripts and raw unified diffs on strict assertion validity (45.3% [34/75] vs. 50.7% [38/75]; McNemar $p = 0.4545$), and no significant difference between AST edit scripts and raw unified diffs on LIBRO fail/pass validity (54.7% [41/75] vs. 65.3% [49/75]; McNemar $p = 0.1153$). By project: on Lang, raw diff had higher numeric rate on strict (47.4% vs. 39.5%) and LIBRO (71.1% vs. 55.3%) (n.s.); on Math, raw diff had higher numeric rate on strict (54.1% vs. 51.4%) and LIBRO (59.5% vs. 54.1%) (n.s.). Over jointly valid pairs, there is no significant difference between AST edit scripts and raw unified diffs on paired Ochiai FDG (0.5159 vs. 0.5162; $N_{\text{paired}}=28$, 7 of 28 pairs differ [4 AST wins / 21 ties / 3 raw wins], Wilcoxon $p = 0.8658$) (nearly all exact ties execute identical lines); there is no significant difference between AST edit scripts and raw unified diffs on global $E[\text{FDG}]$ (0.2335 vs. 0.2559; $N=75$, 23 of 75 pairs differ, Wilcoxon $p = 0.4291$). Diagnostic FDG/SBFL spectra incorporate both `tests.trigger` failing tests and up to 50 verified passing tests sampled across `tests.relevant`. For RQ3 efficiency, AST edit scripts incurred +13.3% mean token overhead (20,544 vs. 18,125 tokens; 2.20 vs. 2.00 attempts). All 150 trials record `llm_request_metadata` confirming `temperature=0.0` and `reasoning_effort="none"` with zero fallback removals.
 <!-- END_AUTOGEN_RESULTS -->
 
-### Audit-1 Sensitivity & Reproducibility Notes
+### Audit-1 & Fix Plan 2 Reproducibility Notes
 
-Following an independent code-and-data audit (Nov 29, 2026), the codebase and analysis incorporate the following corrections and sensitivity checks (numbers below combine offline recomputations on `data/results_rerun/` with the audit's verified Docker/API runs):
+The final benchmark execution (`configs/experiment_fix2.yaml`, `data/results_fix2/`, `docs/figures_fix2/`) incorporates both the Audit-1 code/evaluation fixes and Fix Plan 2's pre-fix location tags (`data/curated_bugs_tagged.json`, 635 tagged AST edit operations):
 
-- **Strict Assertion Reclassification (`oracle.py` D4):** Ten tests previously counted as `VALID_ASSERTION` caught a project exception and called `fail()` inside the `catch` block (6 `raw_diff`: `Lang-19, 45, 51, 57, Math-8, 58`; 4 `ast_edit`: `Lang-37, 45, 57, Math-61`). Reclassifying them to `VALID_EXCEPTION` yields **37/75 (49.3%) vs. 40/75 (53.3%)** strict validity (McNemar $p = 0.6072$, $N_{\text{paired}} = 31$; pre-reclassification counts were 43/75 vs. 44/75, $p = 1.0000$; note `Lang-37` and `Math-61` check specific exception types).
-- **Faulty-Method Matching (`pipeline.py` D2) & Baseline Sensitivity:** Restricting faulty-method matching to the manifest line span removes overload widening across 19 spectra and reverses the mAP ordering under the stored spectra (**0.6094 -> 0.7441 raw vs. 0.7307 AST** at $N=31$ post-D4; **0.6179 -> 0.7445 raw vs. 0.7318 AST** at $N=33$ pre-D4). Under the audit's fixed 50-test seed-42 baseline with no timeout (Docker Run B, $N=33$), acc@1 is **12 / 18 / 17** and mAP is **0.5872 / 0.6881 / 0.6755** (Ochiai FDG: 0.5141 raw vs. 0.5122 AST, $p = 0.310$). Under the proposal's trigger-tests-only baseline (An & Yoo 2022 protocol, $N=33$), acc@1 is **2 / 2 / 2**, acc@3 is **8 / 12 / 12**, mAP is **0.2554 / 0.3011 / 0.2993**, and Ochiai FDG is **0.5009 vs. 0.5003** (Pratt Wilcoxon $p = 0.280$).
-- **RQ3 Clean Token Overhead (+29.6%):** Three original trials (`Lang-5 ast_edit`, `Lang-6 ast_edit`, `Lang-9 raw_diff`) suffered shared work-folder collisions (`"not a valid working directory"`). Re-running those 3 trials cleanly in the audit shifts RQ3 mean token overhead from **+21.7%** (on-disk trial files) to **+29.6%** (**21,765.7 vs. 16,801.0** tokens/trial; **2.16 vs. 2.04** attempts; `ast_edit` `FAIL_FAIL` $14 \to 13$, `PREFIX_PASS` $9 \to 10$), with zero change to RQ1 validity or RQ2 FDG.
-- **71-Bug Single-Method Robustness Check:** Marking `Lang-13` and `Lang-64` as multi-method (`is_single_method_fix: false`) and excluding the 2 borderline bugs (`Math-15`, `Math-61`) leaves 71 strict single-method bugs with unchanged conclusions: strict validity **35/71 vs. 39/71** ($p = 0.4240$) post-D4 (41/71 vs. 42/71 pre-D4, $p = 1.0000$), LIBRO validity **45/71 vs. 49/71** ($p = 0.5034$), and paired Ochiai FDG **0.5160 vs. 0.5139** ($N = 30$, $p = 0.4990$).
-- **Pending Paid-Rerun Fixes:** Fixes for `.classes_instrumented` cleanup (`sandbox.py`), `aa/` raw-diff headers (`gumtree_normalizer.py`), unique PID/UUID trial directories, and pre-trial `postfix_root` deletion (`run_experiment.py`) are implemented in code for any future rerun.
+- **Pre-Fix AST Location Tagging (Fix Plan 2):** `src/ast_diff/gumtree_normalizer.py` appends `[pre-fix line N]`, `[pre-fix lines A-B]`, or `[pre-fix: inserted before line N]` to every AST action (while `src/ast_diff/hyrep.py` strips tags before hunk matching), giving the Treatment arm the same pre-fix line pointers as raw unified diff `@@` headers.
+- **Deterministic Baseline & Line-Span Matching (`pipeline.py`, `configs/experiment_fix2.yaml`):** Restricting faulty-method matching to the manifest line span removes overload widening, and the fixed 50-test seed-42 passing+failing baseline (`fdg_use_full_relevant_suite: false`, `fdg_suite_timeout_sec: 1000000`) eliminates machine-speed timeout drift (`0`–`50` passing tests, median `34`, mean `32.84`, total `1,806` across `55` spectra; offline trigger-only baseline mAP `0.2168 -> 0.2913 / 0.2899`).
+- **Automated Strict Oracle & Isolation Fixes:** `oracle.py` classifies caught-exception `fail()` tests directly as `VALID_EXCEPTION` (`4` `raw_diff`, `2` `ast_edit`), `sandbox.py` cleans `.classes_instrumented` after coverage, `run_experiment.py` deletes `postfix_root` pre-trial and assigns PID/UUID per-trial work directories (`0` folder collisions across all `150` trials), and `scripts/verify_isolation.py` verified `75/75` clean checkouts (`data/results_fix2/isolation_audit.json`).
+- **71-Bug Single-Method Sensitivity Check:** Excluding `Lang-13`, `Lang-64`, `Math-15`, and `Math-61` leaves `71` clean single-method bugs with unchanged conclusions: strict validity **37/71 (52.1%) vs. 32/71 (45.1%)** ($p = 0.3018$), LIBRO validity **46/71 (64.8%) vs. 38/71 (53.5%)** ($p = 0.1153$), and paired Ochiai FDG **0.5166 vs. 0.5162** ($N = 27$, $p = 0.8658$).
+- **Raw-Diff Header Fix Note:** `extract_raw_git_diff` in `src/ast_diff/gumtree_normalizer.py` is patched to emit clean `a/`/`b/` headers for future curation, while `data/curated_bugs_tagged.json` kept the `raw_diff` strings from `data/curated_bugs_clean.json` (`aa/`/`bb/`) to isolate the effect of adding pre-fix location tags to `ast_edit_script`.
 
 ---
 
@@ -162,11 +164,11 @@ Following an independent code-and-data audit (Nov 29, 2026), the codebase and an
 | Decision | Source / Resolution |
 |:---------|:--------------------|
 | **Task Framing** | Post-fix Bug-Reproducing Test (BRT) generation (reframed per Prof. Shin Yoo's Aug 7–8 guidance) |
-| **Enclosing-Method Context** | `inline_enclosing_method: true` in `configs/experiment.yaml` (Prof. Yoo's Nov 25 guidance; initial 65-bug pilot used on-demand `get_context` in `configs/pilot_65.yaml`) |
+| **Enclosing-Method Context & Line Tags** | `inline_enclosing_method: true` in `configs/experiment_fix2.yaml` (Prof. Yoo's Nov 25 guidance) + pre-fix line location tags in `data/curated_bugs_tagged.json` (Fix Plan 2) |
 | **Dual Exclusion Audits** | Explicit exclusion criteria and logs for both Defects4J (`data/exclusion_log_clean.json`) and Multi-SWE-bench (`data/swe_bench_exclusion_log.json`, Prof. Yoo's Nov 25 guidance) |
-| **Primary Validity Criterion** | Strict assertion failure on pre-fix and pass on post-fix (Proposal Sec. 4.5); LIBRO fail/pass reported secondarily (with caught-exception `fail()` calls reclassified as `VALID_EXCEPTION`) |
-| **Diagnostic Metric & Baseline** | An & Yoo (ISSTA 2022) FDG ("Start with FDG", Nov 25 guidance), which starts from Defects4J failing tests (`tests.trigger`) only; our study reports both the trigger-only baseline and a passing+failing baseline (`tests.relevant` + `tests.trigger`, updated in `configs/experiment.yaml` to a deterministic 50-test seed-42 sample without timeout) |
-| **Triggering-Test Isolation** | `scripts/run_experiment.py` calls `PrefixSandbox` (`src/mcp/sandbox.py`) directly (rather than starting `src/mcp/server.py`) with physical `tests.trigger` redaction and pre-trial removal of `postfix_root` (Proposal Sec. 4.3 + Aug 12 isolation check; 0 of 323 attempts used file/process APIs) |
+| **Primary Validity Criterion** | Strict assertion failure on pre-fix and pass on post-fix (Proposal Sec. 4.5); LIBRO fail/pass reported secondarily (caught-exception `fail()` classified as `VALID_EXCEPTION`) |
+| **Diagnostic Metric & Baseline** | An & Yoo (ISSTA 2022) FDG ("Start with FDG", Nov 25 guidance), reporting both the trigger-only baseline and a deterministic 50-test seed-42 passing+failing baseline (`configs/experiment_fix2.yaml`) |
+| **Triggering-Test Isolation** | `scripts/run_experiment.py` calls `PrefixSandbox` (`src/mcp/sandbox.py`) directly with physical `tests.trigger` redaction, unique PID/UUID work dirs, and pre-trial removal of `postfix_root` (`data/results_fix2/isolation_audit.json`: 75/75 passed) |
 | **Contamination Scope** | Anticipated risk in Proposal Sec. 5.1; Multi-SWE-bench (Java) curation audited with written exclusion rules; end-to-end execution deferred to future work |
 | **Future Work: HyRep-BRT** | Conceptual hybrid representation (`src/ast_diff/hyrep.py`); un-evaluated in LLM trials and reserved for future work |
 | **Repository Name** | Historical identifier `ast-regression-test-gen` preserved for git remote/workspace stability |

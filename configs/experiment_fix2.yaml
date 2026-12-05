@@ -1,0 +1,54 @@
+# CS.91000 Graduation Research — Full Rerun Experiment Configuration
+# Incorporates all post-pilot fixes:
+# - Literal-preserving GumTree normalizer + balanced header-noise cancellation
+# - Enclosing-method body inlining in both Control and Treatment prompts (Nov 25 email)
+# - Strict assertion validity primary + passing/failing baseline FDG
+# - 1 repeat per (bug, condition) with transient 429 retry-backoff
+# - Fix plan 2: AST edit script lines carry pre-fix line tags (data/curated_bugs_tagged.json)
+
+paths:
+  data_dir: "data"
+  curated_manifest: "data/curated_bugs_tagged.json"
+  exclusion_log: "data/exclusion_log_clean.json"
+  prefix_root: "/tmp/d4j_prefix_workspaces"  # Agent MCP server operates ONLY here
+  postfix_root: "/tmp/d4j_postfix_workspaces" # Evaluation harness ONLY (unreachable by agent)
+  results_dir: "data/results_fix2"
+  figures_dir: "docs/figures_fix2"
+
+tools:
+  defects4j_bin: "defects4j"
+  gumtree_bin: "gumtree"
+  gumtree_java_home: "/usr/lib/jvm/java-17-openjdk-amd64"
+  compile_timeout_sec: 180
+  test_timeout_sec: 180
+  coverage_timeout_sec: 120
+
+dataset:
+  projects: ["Lang", "Math"]
+  require_single_method_fix: true
+  min_viable_bugs: 50
+  max_bugs: null
+  strip_triggering_tests: true
+  filter_ast_header_noise: true
+
+agent:
+  provider: "openai"
+  model: "gpt-5.2"
+  temperature: 0.0
+  max_tokens: 4096
+  max_retries: 5
+  max_tool_calls_per_retry: 6
+  api_base_url: null
+  inline_enclosing_method: true              # Prof. Yoo Nov 25 Q3: inline enclosing pre-fix method context
+  repeats: 1
+
+evaluation:
+  fdg_alpha: 0.5
+  dstar_star: 2
+  acc_n_values: [1, 3, 5, 10]
+  strict_assertion_only: true                # Proposal Sec. 4.5 strict assertion validity primary
+  oracle_repeats: 2
+  include_passing_baseline_tests: true
+  fdg_use_full_relevant_suite: false
+  fdg_max_passing_tests: 50
+  fdg_suite_timeout_sec: 1000000

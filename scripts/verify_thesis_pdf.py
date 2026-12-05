@@ -15,19 +15,19 @@ q_refs = re.findall(r"\?\?", full_text)
 print("Undefined citations [?]:", len(q_cites))
 print("Undefined references ??:", len(q_refs))
 
-# Verify essential 75-bug rerun sections/terms, pilot comparison terms, and absence of stale bugs
+# Verify essential 75-bug Fix2 sections/terms, pilot comparison terms, and absence of stale bugs
 required_terms = [
     "75",
     "gpt-5.2",
-    "53.3%",
-    "49.3%",
-    "68.0%",
-    "64.0%",
-    "+29.6%",
-    "0.5157",
-    "0.5136",
-    "0.2540",
-    "0.2677",
+    "50.7%",
+    "45.3%",
+    "65.3%",
+    "54.7%",
+    "+13.3%",
+    "0.5162",
+    "0.5159",
+    "0.2559",
+    "0.2335",
     "Strict Assertion",
     "Lang-10",
     "Math-63",
@@ -49,7 +49,7 @@ for term in required_terms:
         missing_terms.append(term)
 
 tost_absent = "TOST" not in full_text
-double_minus_absent = "--21.7%" not in full_text and "--29.6%" not in full_text
+double_minus_absent = "--21.7%" not in full_text and "--29.6%" not in full_text and "--13.3%" not in full_text
 false_an_yoo_claim_absent = "realistic SBFL baseline spectra must incorporate" not in full_text
 print('Deprecated "TOST" absent:', tost_absent)
 print('Double-minus "--21.7%/--29.6%" absent:', double_minus_absent)

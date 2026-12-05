@@ -1,0 +1,23 @@
+{
+  "timestamp_utc": "2026-12-04T14:53:33.200218+00:00",
+  "git_commit": "c41f816f0a7e7009bf58f6366cc358fe01ea39ae",
+  "config_path": "configs/experiment_fix2.yaml",
+  "conditions": [
+    "raw_diff",
+    "ast_edit"
+  ],
+  "repeats": 1,
+  "num_bugs": 75,
+  "agent": {
+    "provider": "openai",
+    "model": "gpt-5.2",
+    "temperature": 0.0,
+    "max_retries": 5,
+    "inline_enclosing_method": true
+  },
+  "dataset": {
+    "filter_ast_header_noise": true,
+    "strip_triggering_tests": true
+  },
+  "merged_shards": 5
+}

@@ -43,9 +43,27 @@ class NormalizedASTAction:
     parent_type: str = ""
     parent_label: str = ""
     subtree_summary: str = ""
+    # Pre-fix (buggy) file location, 1-indexed; 0 = unknown. Lets the agent call
+    # `get_context` on the exact pre-fix lines, as the raw diff's `@@` header allows.
+    pre_line_start: int = 0
+    pre_line_end: int = 0
+    pre_insert_before: int = 0  # INSERT into pure new lines: pre-fix line it lands before
+
+    def location_tag(self) -> str:
+        """Return the pre-fix location suffix, e.g. ` [pre-fix lines 304-306]`."""
+        if self.pre_line_start > 0:
+            if self.pre_line_end > self.pre_line_start:
+                return f" [pre-fix lines {self.pre_line_start}-{self.pre_line_end}]"
+            return f" [pre-fix line {self.pre_line_start}]"
+        if self.pre_insert_before > 0:
+            return f" [pre-fix: inserted before line {self.pre_insert_before}]"
+        return ""
 
     def format_line(self) -> str:
         """Render a concise, LLM-readable structural edit line."""
+        return self._format_core() + self.location_tag()
+
+    def _format_core(self) -> str:
         node_desc = f"{self.node_type}({self.label})" if self.label else self.node_type
         parent_desc = (
             f"{self.parent_type}({self.parent_label})"
@@ -158,6 +176,127 @@ def _extract_source_snippet(
     return raw_slice
 
 
+def _span_to_lines(text: str, span: Tuple[int, int]) -> Tuple[int, int]:
+    """Convert a `[start, end)` character span into 1-indexed inclusive line numbers."""
+    start, end = span
+    first = text.count("\n", 0, start) + 1
+    last = text.count("\n", 0, max(start, end - 1)) + 1
+    return first, last
+
+
+# A post-fix line map row: (kind, pre_start, pre_end)
+#   "equal"   : unchanged line; pre_start == pre_end is its pre-fix line.
+#   "replace" : line of an edited block; the block's pre-fix lines are pre_start..pre_end.
+#   "insert"  : new line; it lands before pre-fix line pre_start.
+LineMap = List[Tuple[str, int, int]]
+
+_U0_HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", re.M)
+
+
+def line_map_from_u0_diff(diff_text: str, n_dst_lines: int) -> LineMap:
+    """Build a post-fix -> pre-fix line map from `git diff -U0` output.
+
+    Uses the same alignment git shows in the Control condition's raw diff, so an
+    AST tag and the raw diff point at the same pre-fix lines.
+    """
+    out: LineMap = []
+    cur_pre, cur_post = 1, 1
+    for m in _U0_HUNK_RE.finditer(diff_text):
+        a, b = int(m.group(1)), int(m.group(2) if m.group(2) is not None else 1)
+        c, d = int(m.group(3)), int(m.group(4) if m.group(4) is not None else 1)
+        pre_start = a if b > 0 else a + 1    # b == 0: pure insertion after pre-fix line a
+        post_start = c if d > 0 else c + 1   # d == 0: pure deletion after post-fix line c
+        while cur_post < post_start and len(out) < n_dst_lines:
+            out.append(("equal", cur_pre, cur_pre))
+            cur_pre += 1
+            cur_post += 1
+        for _ in range(d):
+            if len(out) >= n_dst_lines:
+                break
+            out.append(("replace", pre_start, pre_start + b - 1) if b > 0 else ("insert", pre_start, 0))
+        cur_pre, cur_post = pre_start + b, post_start + d
+    while len(out) < n_dst_lines:
+        out.append(("equal", cur_pre, cur_pre))
+        cur_pre += 1
+    return out
+
+
+def _difflib_line_map(src_text: str, dst_text: str) -> LineMap:
+    """Fallback line map when `git` is unavailable (alignment may differ from git's)."""
+    import difflib
+
+    # Split on "\n" only, as git and `_span_to_lines` do (str.splitlines also splits on \f, \x1c, ...)
+    src_lines = src_text.split("\n")
+    dst_lines = dst_text.split("\n")
+    out: LineMap = [("insert", len(src_lines) + 1, 0)] * len(dst_lines)
+    sm = difflib.SequenceMatcher(None, src_lines, dst_lines, autojunk=False)
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        for j in range(j1, j2):
+            if tag == "equal":
+                out[j] = ("equal", i1 + (j - j1) + 1, i1 + (j - j1) + 1)
+            elif tag == "replace":
+                out[j] = ("replace", i1 + 1, i2)
+            elif tag == "insert":
+                out[j] = ("insert", i1 + 1, 0)
+    return out
+
+
+def git_line_map(src_file: Path, dst_file: Path, n_dst_lines: int) -> Optional[LineMap]:
+    """Line map from `git diff --no-index -U0` on the same file pair as the raw diff."""
+    try:
+        proc = subprocess.run(
+            ["git", "diff", "--no-index", "--no-color", "--no-ext-diff", "-U0", "--", str(src_file), str(dst_file)],
+            capture_output=True,
+            text=True,
+            errors="replace",
+        )
+    except OSError:
+        return None
+    if proc.returncode not in (0, 1):
+        return None
+    return line_map_from_u0_diff(proc.stdout, n_dst_lines)
+
+
+def _attach_pre_fix_location(
+    act: "NormalizedASTAction",
+    tree_raw: str,
+    src_text: Optional[str],
+    dst_text: Optional[str],
+    line_map_cache: Dict[str, Any],
+) -> None:
+    """Set `act.pre_line_*` from GumTree offsets (DELETE/UPDATE/MOVE: pre-fix span;
+    INSERT: post-fix span mapped back onto the pre-fix file)."""
+    span = _extract_char_span(tree_raw)
+    if span is None:
+        return
+    if act.action in {"DELETE", "UPDATE", "MOVE"}:
+        if not src_text or span[1] > len(src_text):
+            return
+        act.pre_line_start, act.pre_line_end = _span_to_lines(src_text, span)
+        return
+    if act.action != "INSERT" or not src_text or not dst_text or span[1] > len(dst_text):
+        return
+    if line_map_cache.get("map") is None:
+        line_map_cache["map"] = _difflib_line_map(src_text, dst_text)
+    line_map = line_map_cache["map"]
+    d_first, d_last = _span_to_lines(dst_text, span)
+    rows = [line_map[j - 1] for j in range(d_first, d_last + 1) if 0 < j <= len(line_map)]
+    if not rows:
+        return
+    # An inserted node is new code: "equal" rows inside its span are line-alignment
+    # artefacts (e.g. a closing brace), so use them only when nothing else is there.
+    replaced = [(s, e) for kind, s, e in rows if kind == "replace" and e >= s]
+    inserted = [s for kind, s, _ in rows if kind == "insert"]
+    if replaced:
+        act.pre_line_start = min(s for s, _ in replaced)
+        act.pre_line_end = max(e for _, e in replaced)
+    elif inserted:
+        act.pre_insert_before = inserted[0]
+    else:
+        act.pre_line_start = min(s for _, s, _ in rows)
+        act.pre_line_end = max(e for _, _, e in rows)
+
+
 def filter_phantom_header_noise(
     actions: List[NormalizedASTAction],
 ) -> List[NormalizedASTAction]:
@@ -237,9 +376,11 @@ def parse_gumtree_json(
     src_text: Optional[str] = None,
     dst_text: Optional[str] = None,
     filter_header_noise: bool = True,
+    line_map: Optional[LineMap] = None,
 ) -> List[NormalizedASTAction]:
     """Normalize GumTree `textdiff -f JSON` output into `NormalizedASTAction` items."""
     actions_out: List[NormalizedASTAction] = []
+    line_map_cache: Dict[str, Any] = {"map": line_map}
     for item in payload.get("actions", []):
         action_kind = _normalize_action_kind(str(item.get("action", "")))
         tree_raw = str(item.get("tree", item.get("node", "")))
@@ -264,17 +405,17 @@ def parse_gumtree_json(
                 str(item.get("value", item.get("to", "")))
             )
 
-        actions_out.append(
-            NormalizedASTAction(
-                action=action_kind,
-                node_type=node_type,
-                label=label,
-                new_label=new_label,
-                parent_type=parent_type,
-                parent_label=parent_label,
-                subtree_summary=subtree_summary,
-            )
+        act = NormalizedASTAction(
+            action=action_kind,
+            node_type=node_type,
+            label=label,
+            new_label=new_label,
+            parent_type=parent_type,
+            parent_label=parent_label,
+            subtree_summary=subtree_summary,
         )
+        _attach_pre_fix_location(act, tree_raw, src_text, dst_text, line_map_cache)
+        actions_out.append(act)
     if filter_header_noise:
         return filter_phantom_header_noise(actions_out)
     return actions_out
@@ -285,9 +426,11 @@ def parse_gumtree_text(
     src_text: Optional[str] = None,
     dst_text: Optional[str] = None,
     filter_header_noise: bool = True,
+    line_map: Optional[LineMap] = None,
 ) -> List[NormalizedASTAction]:
     """Fallback parser for GumTree `textdiff` plain-text output (v3.x and v4.x)."""
     actions_out: List[NormalizedASTAction] = []
+    line_map_cache: Dict[str, Any] = {"map": line_map}
     blocks = re.split(r"\n===+\n|^===+\s*\n", raw_text.strip())
     for block in blocks:
         lines = [ln.strip() for ln in block.splitlines() if ln.strip() and ln.strip() != "---"]
@@ -313,14 +456,15 @@ def parse_gumtree_text(
                 if ln.lower().startswith("to "):
                     new_label = strip_positional_metadata(ln[3:])
                     break
-            actions_out.append(
-                NormalizedASTAction(
-                    action="UPDATE",
-                    node_type=node_type,
-                    label=label,
-                    new_label=new_label,
-                )
+            act = NormalizedASTAction(
+                action="UPDATE",
+                node_type=node_type,
+                label=label,
+                new_label=new_label,
             )
+            if len(lines) > 1:
+                _attach_pre_fix_location(act, lines[1], src_text, dst_text, line_map_cache)
+            actions_out.append(act)
         else:
             # Handle both GumTree v4 ("to <parent> at <idx>") and v3 ("to\n<parent>\nat <idx>")
             parent_type, parent_label = "", ""
@@ -354,16 +498,16 @@ def parse_gumtree_text(
                 snippet = _extract_source_snippet(ref_text, span, existing_label=label)
                 if snippet:
                     subtree_summary = f"`{snippet}`"
-            actions_out.append(
-                NormalizedASTAction(
-                    action=action_kind,
-                    node_type=node_type,
-                    label=label,
-                    parent_type=parent_type,
-                    parent_label=parent_label,
-                    subtree_summary=subtree_summary,
-                )
+            act = NormalizedASTAction(
+                action=action_kind,
+                node_type=node_type,
+                label=label,
+                parent_type=parent_type,
+                parent_label=parent_label,
+                subtree_summary=subtree_summary,
             )
+            _attach_pre_fix_location(act, tree_str, src_text, dst_text, line_map_cache)
+            actions_out.append(act)
     if filter_header_noise:
         return filter_phantom_header_noise(actions_out)
     return actions_out
@@ -402,6 +546,8 @@ def run_gumtree_diff(
 
     src_text = src_file.read_text(encoding="utf-8", errors="replace") if src_file.exists() else ""
     dst_text = dst_file.read_text(encoding="utf-8", errors="replace") if dst_file.exists() else ""
+    # Same alignment as the Control raw diff, for INSERT pre-fix locations
+    line_map = git_line_map(src_file, dst_file, dst_text.count("\n") + 1) if src_text and dst_text else None
 
     # Try JSON format first (supported in GumTree 3.x / 4.x)
     cmd_json = [gumtree_bin, "textdiff", "-f", "JSON", str(src_file), str(dst_file)]
@@ -421,6 +567,7 @@ def run_gumtree_diff(
                 src_text=src_text,
                 dst_text=dst_text,
                 filter_header_noise=filter_header_noise,
+                line_map=line_map,
             )
             return ASTDiffResult(
                 success=True,
@@ -467,6 +614,7 @@ def run_gumtree_diff(
             src_text=src_text,
             dst_text=dst_text,
             filter_header_noise=filter_header_noise,
+            line_map=line_map,
         )
         return ASTDiffResult(
             success=True,
