@@ -668,19 +668,20 @@ Differential Fail/Pass (Secondary) & {rq1_libro['raw_rate']*100:.1f}\% [{raw_ci_
     latex_rq2 = rf"""\begin{{table}}[t]
 \centering
 \small
+\setlength{{\tabcolsep}}{{4.5pt}}
 \caption{{RQ2: Paired Fault Diagnosability Gain (FDG, $\alpha=0.5$), Split, Cover, $\Delta\text{{Rank}}$, and $\Delta$AP over Strict-Valid Paired Subset ($N_{{\text{{paired}}}}={rq2_ochiai['n_paired']}$; AST wins/ties/raw wins = {paired_counts_str}).}}
 \label{{tab:rq2_fdg}}
-\resizebox{{\columnwidth}}{{!}}{{%
+\resizebox{{\textwidth}}{{!}}{{%
 \begin{{tabular}}{{lrrrrrr}}
 \toprule
 Metric & Raw Mean & AST Mean & $\Delta$ (AST$-$Raw) & BCa 95\% CI & Wilcoxon $p$ & $r_{{\text{{rb}}}}$ \\
 \midrule
-FDG (Ochiai, primary) & {rq2_ochiai.get('raw_mean', 0):.4f} & {rq2_ochiai.get('ast_mean', 0):.4f} & {rq2_ochiai.get('mean_diff_ast_minus_raw', 0):+.4f} & {_ci_str(rq2_ochiai)} & {rq2_ochiai['p_value']:.4f} & {rq2_ochiai.get('rank_biserial', 0):.3f} \\
-Split (Ochiai) & {rq2_split_ochiai.get('raw_mean', 0):.4f} & {rq2_split_ochiai.get('ast_mean', 0):.4f} & {rq2_split_ochiai.get('mean_diff_ast_minus_raw', 0):+.4f} & {_ci_str(rq2_split_ochiai)} & {rq2_split_ochiai['p_value']:.4f} & {rq2_split_ochiai.get('rank_biserial', 0):.3f} \\
-Cover (Ochiai) & {rq2_cover_ochiai.get('raw_mean', 0):.4f} & {rq2_cover_ochiai.get('ast_mean', 0):.4f} & {rq2_cover_ochiai.get('mean_diff_ast_minus_raw', 0):+.4f} & {_ci_str(rq2_cover_ochiai)} & {rq2_cover_ochiai['p_value']:.4f} & {rq2_cover_ochiai.get('rank_biserial', 0):.3f} \\
-FDG (DStar, $*=2$) & {rq2_dstar.get('raw_mean', 0):.4f} & {rq2_dstar.get('ast_mean', 0):.4f} & {rq2_dstar.get('mean_diff_ast_minus_raw', 0):+.4f} & {_ci_str(rq2_dstar)} & {rq2_dstar['p_value']:.4f} & {rq2_dstar.get('rank_biserial', 0):.3f} \\
-$\Delta\text{{Rank}}$ (Ochiai) & {rq2_delta_rank.get('raw_mean', 0):+.2f} & {rq2_delta_rank.get('ast_mean', 0):+.2f} & {rq2_delta_rank.get('mean_diff_ast_minus_raw', 0):+.2f} & {_ci_str(rq2_delta_rank)} & {rq2_delta_rank['p_value']:.4f} & {rq2_delta_rank.get('rank_biserial', 0):.3f} \\
-$\Delta$AP (Ochiai) & {rq2_delta_ap.get('raw_mean', 0):+.4f} & {rq2_delta_ap.get('ast_mean', 0):+.4f} & {rq2_delta_ap.get('mean_diff_ast_minus_raw', 0):+.4f} & {_ci_str(rq2_delta_ap)} & {rq2_delta_ap['p_value']:.4f} & {rq2_delta_ap.get('rank_biserial', 0):.3f} \\
+FDG (Ochiai, primary) & {rq2_ochiai.get('raw_mean', 0):.4f} & {rq2_ochiai.get('ast_mean', 0):.4f} & {rq2_ochiai.get('mean_diff_ast_minus_raw', 0):+.4f} & {_ci_str(rq2_ochiai)} & {rq2_ochiai['p_value']:.4f} & {rq2_ochiai.get('rank_biserial', 0):+.3f} \\
+Split (Ochiai) & {rq2_split_ochiai.get('raw_mean', 0):.4f} & {rq2_split_ochiai.get('ast_mean', 0):.4f} & {rq2_split_ochiai.get('mean_diff_ast_minus_raw', 0):+.4f} & {_ci_str(rq2_split_ochiai)} & {rq2_split_ochiai['p_value']:.4f} & {rq2_split_ochiai.get('rank_biserial', 0):+.3f} \\
+Cover (Ochiai) & {rq2_cover_ochiai.get('raw_mean', 0):.4f} & {rq2_cover_ochiai.get('ast_mean', 0):.4f} & {rq2_cover_ochiai.get('mean_diff_ast_minus_raw', 0):+.4f} & {_ci_str(rq2_cover_ochiai)} & {rq2_cover_ochiai['p_value']:.4f} & {rq2_cover_ochiai.get('rank_biserial', 0):+.3f} \\
+FDG (DStar, $*=2$) & {rq2_dstar.get('raw_mean', 0):.4f} & {rq2_dstar.get('ast_mean', 0):.4f} & {rq2_dstar.get('mean_diff_ast_minus_raw', 0):+.4f} & {_ci_str(rq2_dstar)} & {rq2_dstar['p_value']:.4f} & {rq2_dstar.get('rank_biserial', 0):+.3f} \\
+$\Delta\text{{Rank}}$ (Ochiai) & {rq2_delta_rank.get('raw_mean', 0):+.2f} & {rq2_delta_rank.get('ast_mean', 0):+.2f} & {rq2_delta_rank.get('mean_diff_ast_minus_raw', 0):+.2f} & {_ci_str(rq2_delta_rank)} & {rq2_delta_rank['p_value']:.4f} & {rq2_delta_rank.get('rank_biserial', 0):+.3f} \\
+$\Delta$AP (Ochiai) & {rq2_delta_ap.get('raw_mean', 0):+.4f} & {rq2_delta_ap.get('ast_mean', 0):+.4f} & {rq2_delta_ap.get('mean_diff_ast_minus_raw', 0):+.4f} & {_ci_str(rq2_delta_ap)} & {rq2_delta_ap['p_value']:.4f} & {rq2_delta_ap.get('rank_biserial', 0):+.3f} \\
 \bottomrule
 \end{{tabular}}%
 }}
@@ -789,50 +790,106 @@ Evaluation Dimension & Metric / Scope & Raw Diff & AST Edit & Statistical Test /
     (figures_dir / "table_summary_metrics.tex").write_text(latex_master, encoding="utf-8")
 
     # Plot 1: RQ1 Validity Rate Comparison (Strict Assertion-Only FIRST, LIBRO SECOND)
-    fig, ax = plt.subplots(figsize=(6.2, 4.0), dpi=300)
+    fig, ax = plt.subplots(figsize=(6.4, 4.2), dpi=300)
     labels = ["Strict Assertion-Only\n(Primary)", "LIBRO Fail/Pass\n(Secondary)"]
-    raw_pcts = [rq1_strict["raw_rate"] * 100, rq1_libro["raw_rate"] * 100]
-    ast_pcts = [rq1_strict["ast_rate"] * 100, rq1_libro["ast_rate"] * 100]
+    raw_pcts = [rq1_strict["raw_rate"] * 100.0, rq1_libro["raw_rate"] * 100.0]
+    ast_pcts = [rq1_strict["ast_rate"] * 100.0, rq1_libro["ast_rate"] * 100.0]
+    raw_counts = [raw_strict_count, raw_libro_count]
+    ast_counts = [ast_strict_count, ast_libro_count]
+    raw_err_lo = [max(0.0, raw_pcts[0] - raw_ci_s[0] * 100.0), max(0.0, raw_pcts[1] - raw_ci_l[0] * 100.0)]
+    raw_err_hi = [max(0.0, raw_ci_s[1] * 100.0 - raw_pcts[0]), max(0.0, raw_ci_l[1] * 100.0 - raw_pcts[1])]
+    ast_err_lo = [max(0.0, ast_pcts[0] - ast_ci_s[0] * 100.0), max(0.0, ast_pcts[1] - ast_ci_l[0] * 100.0)]
+    ast_err_hi = [max(0.0, ast_ci_s[1] * 100.0 - ast_pcts[0]), max(0.0, ast_ci_l[1] * 100.0 - ast_pcts[1])]
+
     x = np.arange(len(labels))
     width = 0.34
-    ax.bar(x - width / 2, raw_pcts, width, label="Raw Diff (Control)", color="#4E79A7")
-    ax.bar(x + width / 2, ast_pcts, width, label="AST Edit Script (Treatment)", color="#F28E2B")
-    ax.set_ylabel("Valid BRT Rate (%)")
-    ax.set_title("RQ1: Bug-Reproducing Test Validity Rate")
+    bars_raw = ax.bar(
+        x - width / 2, raw_pcts, width,
+        yerr=[raw_err_lo, raw_err_hi], capsize=4,
+        error_kw={"ecolor": "#2B2B2B", "elinewidth": 1.1},
+        label="Raw Diff (Control)", color="#4E79A7",
+    )
+    bars_ast = ax.bar(
+        x + width / 2, ast_pcts, width,
+        yerr=[ast_err_lo, ast_err_hi], capsize=4,
+        error_kw={"ecolor": "#2B2B2B", "elinewidth": 1.1},
+        label="AST Edit Script (Treatment)", color="#F28E2B",
+    )
+    for idx, bar in enumerate(bars_raw):
+        top = raw_pcts[idx] + raw_err_hi[idx] + 2.2
+        ax.text(
+            bar.get_x() + bar.get_width() / 2, top,
+            f"{raw_pcts[idx]:.1f}%\n({raw_counts[idx]}/{n_total})",
+            ha="center", va="bottom", fontsize=8.5, fontweight="bold", color="#2B4666",
+        )
+    for idx, bar in enumerate(bars_ast):
+        top = ast_pcts[idx] + ast_err_hi[idx] + 2.2
+        ax.text(
+            bar.get_x() + bar.get_width() / 2, top,
+            f"{ast_pcts[idx]:.1f}%\n({ast_counts[idx]}/{n_total})",
+            ha="center", va="bottom", fontsize=8.5, fontweight="bold", color="#9E520A",
+        )
+    ax.set_ylabel("Valid BRT Rate (% with 95% Wilson CI)")
+    ax.set_title(f"RQ1: Bug-Reproducing Test Validity Rate (N={n_total})")
     ax.set_xticks(x)
     ax.set_xticklabels(labels)
-    ax.set_ylim(0, 105)
+    ax.set_ylim(0, 108)
     ax.grid(axis="y", linestyle="--", alpha=0.4)
-    ax.legend(frameon=False)
+    ax.legend(frameon=False, loc="upper left")
     fig.tight_layout()
     fig.savefig(figures_dir / "rq1_validity_comparison.png", dpi=300)
     plt.close(fig)
 
-    # Plot 2: RQ2 Paired FDG Boxplot (Strict-Valid Paired Subset)
+    # Plot 2: RQ2 Paired FDG Boxplot with Paired Trajectories (Strict-Valid Paired Subset)
     p_ochiai_raw_plot = primary_paired["ochiai_raw_vals"]
     p_ochiai_ast_plot = primary_paired["ochiai_ast_vals"]
     p_dstar_raw_plot = primary_paired["dstar_raw_vals"]
     p_dstar_ast_plot = primary_paired["dstar_ast_vals"]
     if p_ochiai_raw_plot:
-        fig, axes = plt.subplots(1, 2, figsize=(8.2, 4.0), dpi=300, sharey=True)
-        axes[0].boxplot(
-            [p_ochiai_raw_plot, p_ochiai_ast_plot],
-            patch_artist=True,
-        )
-        axes[0].set_xticks([1, 2])
-        axes[0].set_xticklabels(["Raw Diff", "AST Edit"])
-        axes[0].set_title(f"FDG (Ochiai, N={len(p_ochiai_raw_plot)})")
-        axes[0].set_ylabel("FDG Score (alpha = 0.5)")
-        axes[0].grid(axis="y", linestyle="--", alpha=0.4)
+        fig, axes = plt.subplots(1, 2, figsize=(8.4, 4.2), dpi=300, sharey=True)
+        panels = [
+            (axes[0], p_ochiai_raw_plot, p_ochiai_ast_plot, f"FDG (Ochiai, N={len(p_ochiai_raw_plot)})", rq2_ochiai["p_value"]),
+            (axes[1], p_dstar_raw_plot, p_dstar_ast_plot, f"FDG (DStar *=2, N={len(p_dstar_raw_plot)})", rq2_dstar["p_value"]),
+        ]
+        for panel_idx, (ax_p, raw_vals_p, ast_vals_p, title_p, pval_p) in enumerate(panels):
+            bp = ax_p.boxplot(
+                [raw_vals_p, ast_vals_p],
+                widths=0.42,
+                patch_artist=True,
+                medianprops={"color": "#1F1F1F", "linewidth": 1.6},
+                whiskerprops={"color": "#444444", "linewidth": 1.0},
+                capprops={"color": "#444444", "linewidth": 1.0},
+                flierprops={"marker": "o", "markersize": 4.5, "alpha": 0.65},
+            )
+            for box, color in zip(bp["boxes"], ("#4E79A7", "#F28E2B")):
+                box.set_facecolor(color)
+                box.set_alpha(0.65)
+                box.set_edgecolor("#2B2B2B")
+            for rv, av in zip(raw_vals_p, ast_vals_p):
+                is_tie = abs(av - rv) < 1e-9
+                ax_p.plot(
+                    [1.0, 2.0], [rv, av],
+                    color="#777777" if is_tie else "#C44E52",
+                    alpha=0.28 if is_tie else 0.72,
+                    linewidth=0.7 if is_tie else 1.15,
+                    zorder=3,
+                )
+            n_wins = sum(1 for rv, av in zip(raw_vals_p, ast_vals_p) if av - rv > 1e-9)
+            n_ties = sum(1 for rv, av in zip(raw_vals_p, ast_vals_p) if abs(av - rv) < 1e-9)
+            n_loss = sum(1 for rv, av in zip(raw_vals_p, ast_vals_p) if rv - av > 1e-9)
+            ax_p.text(
+                0.5, 0.03,
+                f"AST wins: {n_wins} | Ties: {n_ties} | Raw wins: {n_loss}  (p = {pval_p:.4f})",
+                transform=ax_p.transAxes, ha="center", va="bottom", fontsize=8.0,
+                bbox={"boxstyle": "round,pad=0.25", "facecolor": "#F8F8F8", "edgecolor": "#CCCCCC"},
+            )
+            ax_p.set_xticks([1, 2])
+            ax_p.set_xticklabels(["Raw Diff", "AST Edit"])
+            ax_p.set_title(title_p)
+            if panel_idx == 0:
+                ax_p.set_ylabel(r"FDG Score ($\alpha = 0.5$)")
+            ax_p.grid(axis="y", linestyle="--", alpha=0.4)
 
-        axes[1].boxplot(
-            [p_dstar_raw_plot, p_dstar_ast_plot],
-            patch_artist=True,
-        )
-        axes[1].set_xticks([1, 2])
-        axes[1].set_xticklabels(["Raw Diff", "AST Edit"])
-        axes[1].set_title(f"FDG (DStar *=2, N={len(p_dstar_raw_plot)})")
-        axes[1].grid(axis="y", linestyle="--", alpha=0.4)
         fig.tight_layout()
         fig.savefig(figures_dir / "rq2_fdg_paired.png", dpi=300)
         plt.close(fig)
@@ -847,7 +904,7 @@ Evaluation Dimension & Metric / Scope & Raw Diff & AST Edit & Statistical Test /
         ec = swe.get("exclusion_counts", {})
         latex_mswe = rf"""\begin{{table}}[t]
 \centering
-\caption{{Multi-SWE-bench (Java) Curation Audit with Explicit Five-Stage Exclusion Criteria.}}
+\caption{{Multi-SWE-bench (Java) Curation Audit with Explicit Five-Stage Exclusion Criteria (Filter~3 checks pre-fix regex method overlap).}}
 \label{{tab:curation_multiswe}}
 \begin{{tabular}}{{lr}}
 \toprule
@@ -860,7 +917,7 @@ Excluded: Multi-method or class-level edit (Filter 3) & {ec.get('multi_method_fi
 Excluded: Base checkout / patch failure (Filter 4) & {ec.get('clone_or_patch_failed', 0)} \\
 Excluded: GumTree AST parse failure (Filter 5) & {ec.get('gumtree_parse_failed', 0)} \\
 \midrule
-\textbf{{Curated Single-Method Java PRs (7 repositories)}} & \textbf{{{swe.get('total_curated', 0)}}} \\
+\textbf{{Curated Java PRs (pre-fix method-overlap check; 7 repos)}} & \textbf{{{swe.get('total_curated', 0)}}} \\
 \bottomrule
 \end{{tabular}}
 \end{{table}}
