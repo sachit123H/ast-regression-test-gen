@@ -15,6 +15,13 @@
 \usepackage{listings}
 \usepackage{xcolor}
 \usepackage{hyperref}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!50!black,
+  citecolor=blue!50!black,
+  urlcolor=blue!50!black
+}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{\nolinkurl{doi:#1}}}
 \usepackage{cleveref}
 \usepackage{multirow}
 \usepackage{enumitem}
@@ -176,14 +183,14 @@ A bug-reproducing test (BRT) is a test that fails with the faulty program versio
 After being validated, a BRT is added to the permanent test suite as a regression test against recurrence of that particular defect.
 This process is different from classical regression test selection and prioritization~\citep{yoo2012regression} that occurs when performing code changes with existing tests.
 
-\citet{kang2023libro} introduced the automated bug reproduction paradigm with LIBRO: They are built by synthesizing candidate tests from natural-language issue reports, and then filtered by differential execution validity.
+\citet{kang2023libro} introduced the automated bug reproduction paradigm with LIBRO, which synthesizes candidate tests from natural-language issue reports, filters for tests that fail on the buggy version (FIB) and ranks them via post-processing, and evaluates bug-reproduction validity offline via differential execution (failing on pre-fix and passing on post-fix).
 To measure the level of refinement of the ambiguity groups of Spectrum-Based Fault Localisation (SBFL), \citet{an2022fdg} presented a new metric called Fault Diagnosability Gain (FDG).
 The foundations we bridge in our study are that we synthesize tests for code changes (no report), enforce differential validity, and evaluate diagnostic quality with FDG.
 
 \subsection{LLM-Driven Test Generation}
 
 Recent research investigates using LLMs to generate unit tests.
-When search-based test generators (e.g., EvoSuite) stall due to reaching coverage plateaus, CodaMosa~\citep{lemieux2023codamosa} queries a pre-trained LLM with the module source code.
+When search-based test generators (e.g., MOSA in Pynguin) stall due to reaching coverage plateaus, CodaMosa~\citep{lemieux2023codamosa} queries a pre-trained LLM to generate example test cases for under-covered functions.
 TestWeaver~\citep{le2025testweaver} provides LLMs with dynamic execution feedback and program slices.
 AutoCodeRover~\citep{zhang2024autocoderover} uses AST-based retrieval APIs for localizing bugs and creating patches.
 These systems have demonstrated that the context representation significantly impacts the results produced by LLMs, but the representation of the bug-fixing change itself (textual unified diff vs.\ AST edit script) has not been explored in controlled literature.
@@ -204,7 +211,7 @@ A 3-stage screening pipeline for bugs was used:
 \end{enumerate}
 
 \textbf{The rationale for conducting a scoping exercise and curation of the benchmarks.}
-The core Defects4J benchmark is split between two widely used algorithmic Java repositories, Apache Commons-Lang and Commons-Math, and are mature and studied libraries~\citep{just2014defects4j, an2022fdg}.
+Our core Defects4J evaluation subset focuses on two widely used algorithmic Java repositories from the benchmark, Apache Commons-Lang and Commons-Math, which are mature and well-studied libraries~\citep{just2014defects4j, an2022fdg}.
 Such repositories cover the very basic concepts of programming such as string and object manipulation, reflection, parsing, mathematical transformations, numerical analysis and linear algebra routines.
 The codebases both run quickly and deterministically with Defects4J v2.0.1 (2--5 seconds per closed loop feedback cycle on average).
 Other Defects4J projects (such as JFreeChart, Joda-Time, Closure Compiler) were excluded mainly because of experimental scope and API/compute budget, but not due to incompatibility with execution; our harness (\texttt{get\_d4j\_env()} and \texttt{wrap\_d4j\_cmd()} in \texttt{src/mcp/sandbox.py}) already configures deterministic timezone, UTF-8 locale, headless AWT, Ant heap limits, and headless display wrapping across all five Defects4J projects.
@@ -218,7 +225,7 @@ In that lossy-AST pilot without upfront method inlining, raw diffs outperformed 
 We fixed the API retry backoff, removed 5 borderline multi-method bugs identified by span-bounds auditing (\texttt{Lang-50}, \texttt{Lang-63}, \texttt{Math-35}, \texttt{Math-46}, \texttt{Math-68}), recovered all previously aborted \texttt{Math-48..75} single-method bugs cleanly, and patched the GumTree normalizer with literal recovery and pre-fix location tags for our main 75-bug experiment \texttt{gpt-5.2} (\texttt{configs/\allowbreak experiment\_fix2.yaml}).
 
 \paragraph{Multi-SWE-bench Contamination-Check Scope and Exclusion Criteria.}
-In order to reduce the Defects4J pre-training contamination risk that we foresee in our research proposal, we also designed a pipeline for curation and auditing of post-cutoff Java pull requests from Multi-SWE-bench~\citep{multiswebench2025} (file \texttt{src/\allowbreak dataset/\allowbreak multi\_swe\_bench.py}).
+In order to reduce the Defects4J pre-training contamination risk that we foresee in our research proposal, we also designed a pipeline for curation and auditing of recent (post-Defects4J) Java pull requests from Multi-SWE-bench~\citep{multiswebench2025} (file \texttt{src/\allowbreak dataset/\allowbreak multi\_swe\_bench.py}).
 Based on the advice of the advisors that explicit written exclusion criteria must be written before a benchmark is constructed, we added a five stage filter: (1) exclude issue descriptions which contain JUnit test code (\texttt{@Test}, \texttt{assertEquals}), (2) exclude PRs that modify non-Java files, test files, or multiple production files, (3) exclude multi-method or class-level patches, (4) exclude deterministic base-patch checkout failures, and (5) exclude GumTree parse failures, with full instance-level audit logging to \texttt{data/\allowbreak swe\_bench\_exclusion\_log.json}.
 We scanned all 128 available Java instances in 9 repositories, and obtained \textbf{18 curated single-method Java PRs}, which are distributed across 7 repositories: \texttt{alibaba/fastjson2}, \texttt{apache/dubbo}, \texttt{elastic/logstash}, \texttt{fasterxml/jackson-core}, \texttt{fasterxml/jackson-databind}, \texttt{google/gson} and \texttt{googlecontainertools/jib}, which are stored in \texttt{data/\allowbreak multi\_swe\_java.json} (Table~\ref{tab:curation_multiswe}).
 However, due to the per-repository build environment, containerized LLM trial execution of these 18 Multi-SWE-bench instances and differential oracle evaluation remain deferred beyond the primary Defects4J evaluation that consists of 75 audited Defects4J bugs; thus, all empirical results reported in this thesis are from this primary Defects4J evaluation, with the execution of these 18 Multi-SWE-bench instances as an explicit external-validity limitation and the implementation of these as next steps (\Cref{sec:threats,sec:future_work}).
@@ -577,7 +584,7 @@ For the numeric overhead, pre-Attempt-1 \texttt{get\_context} lookups were nearl
 \begin{enumerate}[leftmargin=*]
   \item \textbf{Controlled Same-Model Normalizer Ablation:} Running a paired ablation on \texttt{gpt-5.2} over the same 75-bug cohort comparing the original lossy normalizer against the patched literal-preserving normalizer (holding upfront method inlining constant) will causally isolate the AST normalizer's individual contribution.
   \item \textbf{Multi-Repeat Variance and Cross-Family Model Generalization:} Extending the 75-bug \texttt{configs/experiment\_fix2.yaml} harness with multi-seed repeats (\texttt{repeats > 1}) and cross-family evaluation across Anthropic Claude 3.5 Sonnet, DeepSeek-Coder-V2, and Qwen 2.5 Coder will quantify stochastic variance on discordant pairs and separate tokenizer priors from structural reasoning.
-  \item \textbf{Multi-SWE-bench Containerized Evaluation:} Executing our 18 curated post-cutoff Java PRs (\texttt{data/multi\_swe\_java.json}, 7 repositories) across per-repository Docker sandboxes will quantify contamination-free generalization beyond Defects4J.
+  \item \textbf{Multi-SWE-bench Containerized Evaluation:} Executing our 18 curated recent (post-Defects4J) Java PRs (\texttt{data/multi\_swe\_java.json}, 7 repositories) across per-repository Docker sandboxes will quantify contamination-free generalization beyond Defects4J.
   \item \textbf{Experimental Evaluation of the Hybrid Representation (HyRep-BRT):} Our 75-bug findings show that \emph{syntax trees clarify structural edit operations (\texttt{Lang-10}), while unified diffs preserve surrounding signatures and concise expressions (\texttt{Math-63}, \texttt{Math-8}) with fewer pre-Attempt-1 \texttt{get\_context} lookups}. Rather than forcing a binary trade-off between textual diffs and AST edit scripts, we prototyped a \emph{Hybrid Change Representation} (\textbf{HyRep-BRT}) in \texttt{src/ast\_diff/hyrep.py} that cancels balanced \texttt{TypeDeclaration} header noise, preserves verbatim unified diff hunks, and annotates added lines with syntactic node tags (Listing~\ref{lst:hyrep}).
 \begin{lstlisting}[language=diff, float=htbp, label=lst:hyrep, caption={HyRep-BRT hybrid representation prototype (un-evaluated conceptual format).}]
 @@ -204,3 +204,3 @@ [AST: UPDATE InfixExpression: `raw` -> `guarded`]
