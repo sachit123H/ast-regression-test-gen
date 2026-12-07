@@ -1,0 +1,23 @@
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\caption{RQ2 (Intention-to-Treat): Global Expected Diagnosability Gain ($E[\text{FDG}]$) Across All Evaluated Bugs.}
+\label{tab:rq2_efdg}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Cohort / Criterion &
+Raw Mean &
+AST Mean &
+\begin{tabular}[b]{@{}r@{}}$\Delta$\\(AST$-$Raw)\end{tabular} &
+BCa 95\% CI &
+Ties &
+\begin{tabular}[b]{@{}r@{}}Wilcoxon\\$W$\end{tabular} &
+$p$ \\
+\midrule
+Main (\texttt{gpt-5.2}, $N=75$), Strict & 0.2559 & 0.2335 & $-0.0224$ & $[-0.0747, +0.0288]$ & 52/75 & 112.0 & 0.4291 \\
+Main (\texttt{gpt-5.2}, $N=75$), LIBRO & 0.3315 & 0.2818 & $-0.0497$ & $[-0.1085, +0.0093]$ & 48/75 & 129.0 & 0.1494 \\
+Pilot (\texttt{gpt-4o}, $N=65$), Strict & 0.1654 & 0.0933 & --- & --- & --- & --- & 0.0148 \\
+\bottomrule
+\end{tabular}
+\end{table}

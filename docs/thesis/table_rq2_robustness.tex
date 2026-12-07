@@ -1,0 +1,34 @@
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{RQ2: Discordant Strict-Paired Ochiai FDG Bugs ($N_{\text{paired}}=28$; 21 exact ties, sign test $p=1.0000$) and Subset / Sensitivity Checks.}
+\label{tab:rq2_robustness}
+\begin{tabular}{@{}lrlrl@{}}
+\toprule
+\multicolumn{5}{@{}l}{\textbf{Panel A: Seven Discordant Pairs on Strict-Paired Ochiai FDG ($\Delta\text{FDG} = \text{AST} - \text{Raw}$)}} \\
+\midrule
+AST-Favored Bug & $\Delta$FDG & \hspace{0.5em}Raw-Favored Bug & $\Delta$FDG & Notable Mechanism / Effect \\
+\midrule
+\texttt{Lang-18} & $+0.0097$ & \hspace{0.5em}\texttt{Lang-28} & $-0.0250$ & \texttt{Lang-28} outlier pulls mean $<0$ \\
+\texttt{Math-42} & $+0.0076$ & \hspace{0.5em}\texttt{Math-34} & $-0.0078$ & \texttt{Math-42}: AST rank worsened $3\to 4$ \\
+\texttt{Math-33} & $+0.0036$ & \hspace{0.5em}\texttt{Lang-38} & $-0.0006$ & \multirow{2}{*}{4 AST vs.\ 3 Raw ($\hat{A}_{12}=0.518$)} \\
+\texttt{Lang-52} & $+0.0035$ & \hspace{0.5em}--- & --- & \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.7em}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lrrlr@{}}
+\toprule
+\multicolumn{5}{@{}l}{\textbf{Panel B: Sensitivity, Subset, and Baseline FDG Robustness Checks}} \\
+\midrule
+Check / Scope & Raw Mean & AST Mean & Ties / Scope & Wilcoxon $p$ \\
+\midrule
+LIBRO Paired, Ochiai ($N_{\text{LIBRO}}=35$) & 0.5150 & 0.5147 & 28/35 ($n=7$ non-zero) & 0.8658 \\
+LIBRO Paired, DStar ($N_{\text{LIBRO}}=35$) & 0.5016 & 0.5010 & 28/35 ($n=7$ non-zero) & 0.7353 \\
+Audit Sensitivity, Ochiai ($N=27$) & 0.5166 & 0.5162 & Excludes audited bugs & 0.8658 \\
+Trigger-Only, Ochiai ($N=28$) & 0.4967 & 0.5019 & Offline baseline & 0.1159 \\
+\bottomrule
+\end{tabular}
+\end{table}

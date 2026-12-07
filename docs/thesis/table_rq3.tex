@@ -1,0 +1,30 @@
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\caption{RQ3: Token Usage, Prompt/Completion Decomposition, Tool Calls, Retry Stratification, and Pilot Comparison ($N=150$ Trials).}
+\label{tab:rq3_efficiency}
+\begin{tabular}{@{}llrrl@{}}
+\toprule
+Dimension & Metric & Raw Diff & AST Edit & Comparison / Statistical Test \\
+\midrule
+\multirow{5}{*}{\textbf{Overall Cost}} & Mean tokens / trial (total) & \begin{tabular}[t]{@{}r@{}}18,125\\(1,359,371)\end{tabular} & \begin{tabular}[t]{@{}r@{}}20,544\\(1,540,766)\end{tabular} & \begin{tabular}[t]{@{}l@{}}$+13.3\%$; Wilcoxon $p=0.7897$\\(AST higher in 35/75 bugs)\end{tabular} \\
+ & Median tokens / trial & 11,731 & 11,691 & Slightly lower median under AST \\
+ & Mean \texttt{run\_test} attempts & 2.00 & 2.20 & $+0.20$ attempts/trial \\
+ & Mean assistant turns & 2.97 & 3.44 & $+0.47$ turns/trial \\
+ & Mean wall time (s) & 77.65 & 83.15 & $+5.50$\,s ($+7.1\%$) \\
+\midrule
+\multirow{3}{*}{\begin{tabular}[t]{@{}l@{}}\textbf{Token}\\\textbf{Composition}\end{tabular}} & Mean prompt tokens / trial & 17,377 & 19,714 & \begin{tabular}[t]{@{}l@{}}96.6\% of gap;\\Wilcoxon $p=0.7097$\end{tabular} \\
+ & Mean completion tokens / trial & 748 & 830 & Wilcoxon $p=0.9299$ \\
+ & Opening prompt length (chars) & 4,691 & 4,714 & Nearly identical ($+23$ chars) \\
+\midrule
+\multirow{3}{*}{\begin{tabular}[t]{@{}l@{}}\textbf{Context Lookup}\\(\texttt{get\_context})\end{tabular}} & Total calls (trials using tool) & 99 (47/75) & 109 (53/75) & Mean 1.32 vs.\ 1.45; $p=0.3716$ \\
+ & Pre-Attempt-1 calls / trial & 1.25 & 1.28 & Equalized by pre-fix line tags \\
+ & \begin{tabular}[t]{@{}l@{}}Production vs.\ blocked\\test reads\end{tabular} & \begin{tabular}[t]{@{}r@{}}74.7\% prod\\/ 0 blocked\end{tabular} & \begin{tabular}[t]{@{}r@{}}78.0\% prod\\/ 2 blocked\end{tabular} & Both \texttt{src/test} reads blocked \\
+\midrule
+\multirow{3}{*}{\begin{tabular}[t]{@{}l@{}}\textbf{Retry Tiers}\\\textbf{(\& Pilot)}\end{tabular}} & \begin{tabular}[t]{@{}l@{}}Single-attempt trials\\(mean tokens)\end{tabular} & \begin{tabular}[t]{@{}r@{}}6,586\\($n=37$)\end{tabular} & \begin{tabular}[t]{@{}r@{}}6,806\\($n=38$)\end{tabular} & $+3.3\%$ (near parity) \\
+ & \begin{tabular}[t]{@{}l@{}}Multi-attempt trials\\(2--5 retries)\end{tabular} & \begin{tabular}[t]{@{}r@{}}29,360\\($n=38$)\end{tabular} & \begin{tabular}[t]{@{}r@{}}34,653\\($n=37$)\end{tabular} & \begin{tabular}[t]{@{}l@{}}2.97 / 4.13 vs.\ 3.43 / 5.14\\(attempts / turns)\end{tabular} \\
+ & \begin{tabular}[t]{@{}l@{}}Pilot (\texttt{gpt-4o}, un-inlined,\\$N=65$)\end{tabular} & 26,027 & 22,505 & \begin{tabular}[t]{@{}l@{}}$-13.5\%$ AST (stripped scripts,\\shorter \texttt{FAIL\_FAIL} runs)\end{tabular} \\
+\bottomrule
+\end{tabular}
+\end{table}

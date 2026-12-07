@@ -1,0 +1,24 @@
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{RQ2: Realized Method-Level Fault Localization Ranking Before and After Admitting Valid Strict-Assertion BRTs Across Baselines ($N_{\text{paired}}=28$).}
+\label{tab:rq2_localization}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+Baseline / SBFL Formula & Suite Configuration & acc@1 & acc@3 & acc@5 & acc@10 & mAP \\
+\midrule
+\multirow{3}{*}{\begin{tabular}[t]{@{}l@{}}50-Test Seed-42 Passing+Failing\\(Ochiai)\end{tabular}} & Baseline (no generated BRT) & 7 & 22 & 26 & 26 & 0.5149 \\
+ & $+$ Control (\texttt{raw\_diff} BRT) & 16 & 23 & 25 & 26 & 0.7024 \\
+ & $+$ Treatment (\texttt{ast\_edit} BRT) & 16 & 22 & 25 & 26 & 0.6994 \\
+\midrule
+\multirow{3}{*}{\begin{tabular}[t]{@{}l@{}}50-Test Seed-42 Passing+Failing\\(DStar, $*=2$)\end{tabular}} & Baseline (no generated BRT) & 7 & 23 & 26 & 26 & 0.5256 \\
+ & $+$ Control (\texttt{raw\_diff} BRT) & 16 & 25 & 25 & 26 & 0.7244 \\
+ & $+$ Treatment (\texttt{ast\_edit} BRT) & 16 & 25 & 25 & 26 & 0.7125 \\
+\midrule
+\multirow{3}{*}{\begin{tabular}[t]{@{}l@{}}Trigger-Tests-Only Baseline\\(Ochiai, offline)\end{tabular}} & Baseline (no generated BRT) & 1 & 6 & 15 & 17 & 0.2168 \\
+ & $+$ Control (\texttt{raw\_diff} BRT) & 1 & 12 & 17 & 22 & 0.2913 \\
+ & $+$ Treatment (\texttt{ast\_edit} BRT) & 1 & 12 & 17 & 22 & 0.2899 \\
+\bottomrule
+\end{tabular}
+\end{table}
