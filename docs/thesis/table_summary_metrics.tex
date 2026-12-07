@@ -1,24 +1,23 @@
 \begin{table}[t]
 \centering
-\small
-\caption{Master Experimental Summary: Raw Unified Diff (Control) vs. Normalized AST Edit Script (Treatment) across all dimensions ($N=75$ Defects4J Bugs, 150 Multi-Turn Trials).}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Master Experimental Summary: Raw Unified Diff (Control) vs.\ Normalized AST Edit Script (Treatment) across all dimensions ($N=75$ Defects4J Bugs, 150 Multi-Turn Trials). No between-arm difference is statistically significant ($p > 0.05$ across all metrics).}
 \label{tab:summary_master}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{llrrc}
+\begin{tabular}{@{}llrrl@{}}
 \toprule
-Evaluation Dimension & Metric / Scope & Raw Diff & AST Edit & Statistical Test / Counts \\
+Dimension & Metric / Scope & Raw Diff & AST Edit & Statistical Test / Counts \\
 \midrule
-\multirow{2}{*}{\textbf{RQ1: BRT Validity}} & \textbf{Strict Assertion-Only (Primary)}, $N=75$ & \textbf{50.7\%} (38/75) & 45.3\% (34/75) & McNemar $p = 0.4545$ \\
- & LIBRO Fail/Pass (Secondary), $N=75$ & \textbf{65.3\%} (49/75) & 54.7\% (41/75) & McNemar $p = 0.1153$ \\
+\multirow{4}{*}{\textbf{RQ1: Validity}} & \begin{tabular}[t]{@{}l@{}}Strict Assertion-Only\\(Primary, $N=75$)\end{tabular} & 50.7\% (38/75) & 45.3\% (34/75) & McNemar $p = 0.4545$ \\
+ & \begin{tabular}[t]{@{}l@{}}LIBRO Fail/Pass\\(Secondary, $N=75$)\end{tabular} & 65.3\% (49/75) & 54.7\% (41/75) & McNemar $p = 0.1153$ \\
 \midrule
-\multirow{4}{*}{\textbf{RQ2: Diagnostic Quality}} & Ochiai FDG (Strict Paired, $N=28$) & 0.5162 & 0.5159 & Wilcoxon $p = 0.8658$, counts 4/21/3 \\
- & DStar FDG (Strict Paired, $N=28$) & 0.5018 & 0.5011 & Wilcoxon $p = 0.7353$ ($\hat{A}_{12} = 0.518$) \\
- & Realized $\Delta$AP (Ochiai, $N=28$) & +0.1875 & +0.1845 & Wilcoxon $p = 0.3173$ ($\hat{A}_{12} = 0.482$) \\
- & \textbf{Expected Diagnosability $E[\text{FDG}]$ (Strict, $N=75$)} & \textbf{0.2559} & 0.2335 & Wilcoxon $p = 0.4291$ ($\hat{A}_{12} = 0.480$) \\
+\multirow{8}{*}{\textbf{RQ2: Diagnostic}} & \begin{tabular}[t]{@{}l@{}}Ochiai FDG\\(Strict Paired, $N=28$)\end{tabular} & 0.5162 & 0.5159 & \begin{tabular}[t]{@{}l@{}}Wilcoxon $p = 0.8658$,\\counts 4/21/3\end{tabular} \\
+ & \begin{tabular}[t]{@{}l@{}}DStar FDG\\(Strict Paired, $N=28$)\end{tabular} & 0.5018 & 0.5011 & \begin{tabular}[t]{@{}l@{}}Wilcoxon $p = 0.7353$\\($\hat{A}_{12} = 0.518$)\end{tabular} \\
+ & \begin{tabular}[t]{@{}l@{}}Realized $\Delta$AP\\(Ochiai, $N=28$)\end{tabular} & $+0.1875$ & $+0.1845$ & \begin{tabular}[t]{@{}l@{}}Wilcoxon $p = 0.3173$\\($\hat{A}_{12} = 0.482$)\end{tabular} \\
+ & \begin{tabular}[t]{@{}l@{}}Expected $E[\text{FDG}]$\\(Strict, $N=75$)\end{tabular} & 0.2559 & 0.2335 & \begin{tabular}[t]{@{}l@{}}Wilcoxon $p = 0.4291$\\($\hat{A}_{12} = 0.480$)\end{tabular} \\
 \midrule
-\multirow{2}{*}{\textbf{RQ3: Efficiency \& Iterations}} & Mean Token Overhead / Bug & \textbf{18,125} & 20,544 & $+13.3\%$ overhead for AST \\
- & Mean Iteration Attempts / Bug & 2.00 & 2.20 & 5-retry budget \\
+\multirow{4}{*}{\textbf{RQ3: Efficiency}} & \begin{tabular}[t]{@{}l@{}}Mean Token Usage\\/ Trial\end{tabular} & 18,125 & 20,544 & \begin{tabular}[t]{@{}l@{}}$+13.3\%$ AST overhead\\(Wilcoxon $p = 0.7897$)\end{tabular} \\
+ & \begin{tabular}[t]{@{}l@{}}Mean \texttt{run\_test}\\Attempts / Trial\end{tabular} & 2.00 & 2.20 & 5-retry budget \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
 \end{table}

@@ -1,21 +1,25 @@
 \begin{table}[t]
 \centering
-\small
-\setlength{\tabcolsep}{4.5pt}
-\caption{RQ2: Paired Fault Diagnosability Gain (FDG, $\alpha=0.5$), Split, Cover, $\Delta\text{Rank}$, and $\Delta$AP over Strict-Valid Paired Subset ($N_{\text{paired}}=28$; AST wins/ties/raw wins = 4/21/3).}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{RQ2: Paired Fault Diagnosability Gain (FDG, $\alpha=0.5$), Split, Cover, $\Delta\text{Rank}$, and $\Delta$AP over Strict-Valid Paired Subset ($N_{\text{paired}}=28$; AST wins/ties/raw wins = 4/21/3 on FDG). Note: Wilcoxon drops exact zero-ties (\texttt{zero\_method="wilcox"}), leaving $n=7$ non-zero pairs for FDG/Cover, $n=3$ for Split, and $n=1$ (\texttt{Math-42}) for $\Delta\text{Rank}$ and $\Delta$AP (yielding $r_{\text{rb}}=-1.000$).}
 \label{tab:rq2_fdg}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{lrrrrrr}
+\begin{tabular}{@{}lrrrrrr@{}}
 \toprule
-Metric & Raw Mean & AST Mean & $\Delta$ (AST$-$Raw) & BCa 95\% CI & Wilcoxon $p$ & $r_{\text{rb}}$ \\
+Metric &
+Raw Mean &
+AST Mean &
+\begin{tabular}[b]{@{}r@{}}$\Delta$\\(AST$-$Raw)\end{tabular} &
+\begin{tabular}[b]{@{}r@{}}BCa 95\%\\CI\end{tabular} &
+\begin{tabular}[b]{@{}r@{}}Wilcoxon\\$p$\end{tabular} &
+$r_{\text{rb}}$ \\
 \midrule
-FDG (Ochiai, primary) & 0.5162 & 0.5159 & -0.0003 & [-0.0036, +0.0011] & 0.8658 & +0.071 \\
-Split (Ochiai) & 0.8939 & 0.8917 & -0.0022 & [-0.0107, +0.0000] & 0.2850 & -0.667 \\
-Cover (Ochiai) & 0.1385 & 0.1401 & +0.0016 & [-0.0036, +0.0100] & 0.6121 & +0.214 \\
-FDG (DStar, $*=2$) & 0.5018 & 0.5011 & -0.0007 & [-0.0044, +0.0003] & 0.7353 & +0.143 \\
-$\Delta\text{Rank}$ (Ochiai) & +1.43 & +1.39 & -0.04 & [-0.1786, +0.0000] & 0.3173 & -1.000 \\
-$\Delta$AP (Ochiai) & +0.1875 & +0.1845 & -0.0030 & [-0.0149, +0.0000] & 0.3173 & -1.000 \\
+FDG (Ochiai, primary) & 0.5162 & 0.5159 & $-0.0003$ & $[-0.0036, +0.0011]$ & 0.8658 & $+0.071$ \\
+Split (Ochiai) & 0.8939 & 0.8917 & $-0.0022$ & $[-0.0107, +0.0000]$ & 0.2850 & $-0.667$ \\
+Cover (Ochiai) & 0.1385 & 0.1401 & $+0.0016$ & $[-0.0036, +0.0100]$ & 0.6121 & $+0.214$ \\
+FDG (DStar, $*=2$) & 0.5018 & 0.5011 & $-0.0007$ & $[-0.0044, +0.0003]$ & 0.7353 & $+0.143$ \\
+$\Delta\text{Rank}$ (Ochiai) & $+1.43$ & $+1.39$ & $-0.04$ & $[-0.1786, +0.0000]$ & 0.3173 & $-1.000$ \\
+$\Delta$AP (Ochiai) & $+0.1875$ & $+0.1845$ & $-0.0030$ & $[-0.0149, +0.0000]$ & 0.3173 & $-1.000$ \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
 \end{table}

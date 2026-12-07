@@ -29,7 +29,7 @@
 \usepackage{url}
 \def\UrlBreaks{\do\/\do\-\do\.\do\=\do\_\do\?}
 \usepackage{natbib}
-\setlength{\bibsep}{3.5pt}
+\setlength{\bibsep}{2.2pt}
 \setlength{\textfloatsep}{12pt plus 2pt minus 2pt}
 \emergencystretch=2.5em
 \usepackage{tikz}
@@ -111,7 +111,7 @@ Context in a large language model (LLM) prompt window is essential to the effect
 Recent studies show how both structural and dynamic enrichments transform the output of code models: AutoCodeRover~\citep{zhang2024autocoderover} leverages Abstract Syntax Trees instead of flat files to navigate codebases; TestWeaver~\citep{le2025testweaver} enhances test generation by adding backward program slices and execution traces.
 When the task is to write a test for a particular code change, however, the code change representation itself can be expressed in various ways.
 A unified \texttt{git diff} gives a textual, line-oriented representation of the additions and deletions, while an AST tree-differencing edit script, produced by GumTree~\citep{falleri2014fine}, reports typed AST operations (\texttt{INSERT}, \texttt{DELETE}, \texttt{UPDATE}, \texttt{MOVE}) over the syntax nodes, which makes method boundaries and syntactic contexts explicit.
-We hypothesised that such structural framing for the LLM testing agent would direct the model towards semantic root causes, resulting in higher quality tests.
+We hypothesized that such structural framing for the LLM testing agent would direct the model towards semantic root causes, resulting in higher quality tests.
 
 \subsection{Why Post-Fix BRT Generation?}\label{sec:use_cases}
 
@@ -132,7 +132,7 @@ The post-fix framing explicitly exemplifies four realistic scenarios of industri
   \item \textbf{Expansion beyond minimal symptom tests to edge cases.}
     A common problem with human developers is that they write one test that only tests the minimal symptom that is reported in an issue tracker when fixing a defect.
     However, the underlying code change may affect more extensive edge case behavior.
-    When analysing the fix diff an agent can create additional tests that protect the surrounding boundary conditions.
+    When analyzing the fix diff an agent can create additional tests that protect the surrounding boundary conditions.
 
   \item \textbf{Automated bot pipelines for CI/CD and test-gap mitigation.}
     Automated bots (e.g. via MCP agents or GitHub Actions) scan pull requests that are submitted to the repository and perform test-gap analysis automatically.
@@ -176,7 +176,7 @@ After being validated, a BRT is added to the permanent test suite as a regressio
 This process is different from classical regression test selection and prioritization~\citep{yoo2012regression} that occurs when performing code changes with existing tests.
 
 \citet{kang2023libro} introduced the automated bug reproduction paradigm with LIBRO, which synthesizes candidate tests from natural-language issue reports, filters for tests that fail on the buggy version (FIB) and ranks them via post-processing, and evaluates bug-reproduction validity offline via differential execution (failing on pre-fix and passing on post-fix).
-To measure the level of refinement of the ambiguity groups of Spectrum-Based Fault Localisation (SBFL), \citet{an2022fdg} presented a new metric called Fault Diagnosability Gain (FDG).
+To measure the level of refinement of the ambiguity groups of Spectrum-Based Fault Localization (SBFL), \citet{an2022fdg} presented a new metric called Fault Diagnosability Gain (FDG).
 The foundations we bridge in our study are that we synthesize tests for code changes (no report), enforce differential validity, and evaluate diagnostic quality with FDG.
 
 \subsection{LLM-Driven Test Generation}
@@ -197,7 +197,7 @@ Each commit includes pre-fix (\texttt{b}) and post-fix (\texttt{f}) revisions, g
 A 3-stage screening pipeline for bugs was used:
 
 \begin{enumerate}[leftmargin=*]
-  \item \textbf{Build and Suite Integrity (Filter~1):} Both pre-fix and post-fix checkouts compile deterministically in an isolated container and ground truth triggering tests are successfully passed on the post-fix checkout.
+  \item \textbf{Build and Suite Integrity (Filter~1):} Both pre-fix and post-fix checkouts compile deterministically in an isolated container and ground-truth triggering tests fail on the pre-fix checkout and pass on the post-fix checkout.
   \item \textbf{Single-Method Fix Localization (Filter~2):} The developer fix is confined to a single enclosing Java method within one source file, giving a well-defined boundary for diagnostic coverage feedback.
   \item \textbf{GumTree AST Parse Success (Filter~3):} GumTree parses both versions of source code and constructs at least one non-empty AST edit operation.
 \end{enumerate}
@@ -222,7 +222,7 @@ To mitigate Defects4J pre-training contamination concerns, we also implemented a
 Prior to benchmark construction, we defined written exclusion criteria to filter out: (1) issue descriptions leaking JUnit tests, (2) PRs touching non-Java, test, or multiple production files, (3) multi-method or class-level patches, (4) checkout failures, and (5) GumTree parse failures.
 Scanning all 128 Java instances across 9 repositories yielded \textbf{18 curated PRs} over 7 repositories (\texttt{data/multi\_swe\_java.json}, Table~\ref{tab:curation_multiswe}).
 However, inspection shows that Filter~3 checks only pre-fix regex method overlap rather than strict pre-/post-fix span containment, so 4 of the 18 PRs still modify lines outside a single method (\texttt{jackson-databind\#3626}, \texttt{jackson-databind\#4159}, \texttt{dubbo\#7041}, and \texttt{jib\#2542}).
-Because per-repository Dockerized build engineering remains outside this thesis's scope, all empirical results derive from the 75-bug Defects4J evaluation, leaving Multi-SWE-bench execution for future work (\Cref{sec:threats,sec:future_work}).
+Because per-repository Docker build engineering falls outside our scope, all empirical results come from the 75-bug Defects4J evaluation, deferring Multi-SWE-bench execution~(\Cref{sec:threats,sec:future_work}).
 \input{table_curation_multiswe.tex}
 
 \begin{table}[t]
@@ -300,7 +300,7 @@ To guard against triggering-test data leakage, two isolation constraints are enf
   \item \textbf{Filesystem confinement:} The experiment runner calls the tool code of \texttt{src/\allowbreak mcp/\allowbreak sandbox.py} directly (\texttt{scripts/\allowbreak run\_experiment.py}); it does not start the MCP server \texttt{src/\allowbreak mcp/\allowbreak server.py}. The two tools operate in a dedicated pre-fix directory. Path arguments in \texttt{get\_context} are checked via \texttt{Path.resolve()} to block path traversal (\texttt{..}), symlinks, and absolute paths outside the pre-fix directory.
   \item \textbf{Triggering-test redaction:} Defects4J's ground-truth triggering tests (\texttt{tests.\allowbreak trigger}) are physically redacted from test classes (method bodies replaced with stubs) and blocked by path denylists in \texttt{get\_context}.
 \end{enumerate}
-Although the executed Java tests run without an OS-level filesystem sandbox, an earlier audit confirmed that 0 of 323 attempts accessed external files or processes.
+Although the executed Java tests run without an OS-level filesystem sandbox, auditing all 315 test-execution attempts across the 150 trials confirmed zero accesses to external files or processes.
 Each trial in \texttt{scripts/run\_experiment.py} executes in a unique working directory after clearing any post-fix checkout from disk, yielding zero work-folder collisions across all 150 trials.
 Automated verification (\texttt{scripts/verify\_isolation.py}) confirmed 75/75 clean pre-fix checkouts with zero isolation violations.
 
@@ -335,7 +335,7 @@ Outcomes are categorized into eight mutually exclusive classes:
 
 \subsubsection{Fault Diagnosability Gain (FDG) and Baseline Suite Scope}
 
-We evaluate test suite diagnostic quality using FDG~\citep{an2022fdg}, computed over Spectrum-Based Fault Localisation (SBFL) with Ochiai~\citep{abreu2007accuracy} (primary) and DStar ($*=2$, robustness)~\citep{wong2014dstar}.
+We evaluate test suite diagnostic quality using FDG~\citep{an2022fdg}, computed over Spectrum-Based Fault Localization (SBFL) with Ochiai~\citep{abreu2007accuracy} (primary) and DStar ($*=2$, robustness)~\citep{wong2014dstar}.
 For each executable line $e_j$ ($j \in \{1,\dots,n\}$) executed by baseline suite $T$, let $e_f(j)$, $e_p(j)$, $n_f(j)$, and $n_p(j)$ denote the counts of failing covering, passing covering, failing non-covering, and passing non-covering tests, respectively. Line suspiciousness is defined as
 \begin{equation}
   \text{Ochiai}(e_j) = \frac{e_f(j)}{\sqrt{\bigl(e_f(j) + n_f(j)\bigr)\bigl(e_f(j) + e_p(j)\bigr)}},
@@ -396,9 +396,9 @@ Table~\ref{tab:rq1_validity} and Figure~\ref{fig:rq1} summarize BRT validity acr
   \label{fig:rq1}
 \end{figure}
 
-Under the primary strict assertion-only criterion (requiring an \texttt{AssertionError} or \texttt{ComparisonFailure} on pre-fix and a clean pass on post-fix; 6 caught-exception \texttt{fail()} tests are classified as \texttt{VALID\_EXCEPTION} by \texttt{oracle.py}), raw unified diffs (\texttt{raw\_diff}) achieved \textbf{50.7\%} (38/75) validity compared to \textbf{45.3\%} (34/75) for location-tagged AST edit scripts (\texttt{ast\_edit}), a non-significant difference of \textbf{$-5.3$ pp} (exact McNemar $p = 0.4545$; 28 both, 10 raw-only, 6 AST-only, 31 neither; union \textbf{44/75 = 58.7\%}).
+Under the primary strict assertion-only criterion (requiring an \texttt{AssertionError} or \texttt{ComparisonFailure} on pre-fix and a clean pass on post-fix; 6 caught-exception \texttt{fail()} tests---4 \texttt{raw\_diff}, 2 \texttt{ast\_edit}---are classified as \texttt{VALID\_EXCEPTION} by \texttt{oracle.py}), raw unified diffs (\texttt{raw\_diff}) achieved \textbf{50.7\%} (38/75) validity compared to \textbf{45.3\%} (34/75) for location-tagged AST edit scripts (\texttt{ast\_edit}), a non-significant difference of \textbf{$-5.3$ pp} (exact McNemar $p = 0.4545$; 28 both, 10 raw-only, 6 AST-only, 31 neither; union \textbf{44/75 = 58.7\%}).
 Under the secondary differential / LIBRO fail/pass criterion (including runtime exceptions and caught-exception \texttt{fail()} tests), \texttt{raw\_diff} reached \textbf{65.3\%} (49/75) versus \textbf{54.7\%} (41/75) for \texttt{ast\_edit} (\textbf{$-10.7$ pp}, exact McNemar $p = 0.1153$; 35 both, 14 raw-only, 6 AST-only, 20 neither; union \textbf{55/75 = 73.3\%}).
-Full 95\% Wilson, paired Wald, and Newcombe paired score confidence intervals are reported in Table~\ref{tab:rq1_validity}: because only 16--20 discordant pairs exist across criteria, the paired-difference 95\% intervals span roughly 21--23 pp and are too wide to establish statistical equivalence.
+Full 95\% Wilson, paired Wald, and Newcombe Method~10 paired score confidence intervals are reported in Table~\ref{tab:rq1_validity}: because only 16--20 discordant pairs exist across criteria, the paired-difference 95\% intervals span roughly 20--23 pp and are too wide to establish statistical equivalence.
 
 \textbf{Project stratification and 71-bug sensitivity check.}
 Across projects, Commons-Lang ($N=38$) showed numerically higher validity for \texttt{raw\_diff} on both strict validity (47.4\% [18/38] vs.\ 39.5\% [15/38], $p = 0.3750$) and LIBRO validity (71.1\% [27/38] vs.\ 55.3\% [21/38], $p = 0.0703$).
@@ -445,15 +445,14 @@ This explains why $r_{\text{rb}} = +0.071$ and $\hat{A}_{12} = 0.518$ slightly f
 
 \textbf{Component decomposition and robustness checks.}
 Neither Split (0.8939 vs.\ 0.8917; 25/28 ties, $p = 0.2850$) nor Cover (0.1385 vs.\ 0.1401; 21/28 ties, $p = 0.6121$) differs detectably between representations.
-Results remain identical under DStar ($*=2$: 0.5018 vs.\ 0.5011, $p = 0.7353$, 21/28 ties), under the expanded LIBRO paired subset ($N_{\text{LIBRO}} = 35$: Ochiai 0.5150 vs.\ 0.5147, $p = 0.8658$, 28/35 ties), and in the $N=27$ audit sensitivity check (0.5166 vs.\ 0.5162, $p = 0.8658$).
+Results remain identical under DStar ($*=2$: 0.5018 vs.\ 0.5011, $p = 0.7353$, 21/28 ties), under the expanded LIBRO paired subset ($N_{\text{LIBRO}} = 35$: Ochiai 0.5150 vs.\ 0.5147, $p = 0.8658$, 28/35 ties---yielding the same $p$-value because \texttt{zero\_method="wilcox"} excludes exact ties, leaving the identical $n=7$ non-zero pairs; DStar 0.5016 vs.\ 0.5010, $p = 0.7353$), and in the $N=27$ audit sensitivity check (0.5166 vs.\ 0.5162, $p = 0.8658$).
 Structurally, RQ2 has low power by construction: on single-method bugs, valid BRTs from both arms typically cover the same lines inside the target method, producing identical Cobertura spectra rather than proving equivalence.
 
 \textbf{Realized localization accuracy and baseline sensitivity.}
-Consistent with the FDG ties, the two representations do not differ detectably on realized ranking ($\Delta\text{AP}$ Wilcoxon $p = 0.3173$, 27/28 ties).
-However, under exact line-span matching on the 50-test seed-42 passing+failing baseline ($N_{\text{paired}} = 28$), admitting \emph{any} valid strict-assertion BRT substantially improves fault localization:
-under Ochiai, $\text{acc@}1$ rises from \textbf{7} baseline bugs to \textbf{16} ($+9$) under both \texttt{raw\_diff} and \texttt{ast\_edit}, $\text{acc@}3$ moves from \textbf{22} to \textbf{23} and \textbf{22}, and mAP climbs from \textbf{0.5149} to \textbf{0.7024} (\texttt{raw\_diff}) and \textbf{0.6994} (\texttt{ast\_edit}).
-Under DStar ($*=2$), $\text{acc@}1$ rises from \textbf{7} to \textbf{16} / \textbf{16}, $\text{acc@}3$ from \textbf{23} to \textbf{25} / \textbf{25}, and mAP from \textbf{0.5256} to \textbf{0.7244} / \textbf{0.7125}.
-Offline evaluation on the proposal's trigger-tests-only baseline~\citep{an2022fdg} shows the same pattern (Ochiai FDG 0.4967 vs.\ 0.5019, $p = 0.1159$; $\text{acc@}3$: $6 \to 12 / 12$; mAP: $0.2168 \to 0.2913 / 0.2899$).
+Consistent with the FDG ties, the two representations do not differ detectably on realized ranking ($\Delta\text{AP}$ Wilcoxon $p = 0.3173$, 27/28 ties, with \texttt{Math-42} as the sole discordant pair where AST's rank worsened $3 \to 4$ despite $+0.0076$ FDG, yielding $r_{\text{rb}} = -1.000$ in Table~\ref{tab:rq2_fdg}). However, under exact line-span matching on the 50-test seed-42 passing+failing baseline ($N_{\text{paired}} = 28$), admitting \emph{any} valid strict-assertion BRT substantially improves early-rank fault localization:
+under Ochiai, $\text{acc@}1$ rises from \textbf{7} baseline bugs to \textbf{16} ($+9$) under both \texttt{raw\_diff} and \texttt{ast\_edit}, $\text{acc@}3$ moves from \textbf{22} to \textbf{23} and \textbf{22} ($\text{acc@}5$: $26 \to 25/25$; $\text{acc@}10$: $26 \to 26/26$), and mAP climbs from \textbf{0.5149} to \textbf{0.7024} (\texttt{raw\_diff}) and \textbf{0.6994} (\texttt{ast\_edit}).
+Under DStar ($*=2$), $\text{acc@}1$ rises from \textbf{7} to \textbf{16} / \textbf{16}, $\text{acc@}3$ from \textbf{23} to \textbf{25} / \textbf{25} ($\text{acc@}5$: $26 \to 25/25$; $\text{acc@}10$: $26 \to 26/26$), and mAP from \textbf{0.5256} to \textbf{0.7244} / \textbf{0.7125}.
+Offline evaluation on the proposal's trigger-tests-only baseline~\citep{an2022fdg} shows the same localization pattern (Ochiai FDG 0.4967 [\texttt{raw\_diff}] vs.\ 0.5019 [\texttt{ast\_edit}], $p = 0.1159$; $\text{acc@}1$: $1 \to 1/1$; $\text{acc@}3$: $6 \to 12/12$; $\text{acc@}5$: $15 \to 17/17$; $\text{acc@}10$: $17 \to 22/22$; mAP: $0.2168 \to 0.2913$ [\texttt{raw\_diff}] / $0.2899$ [\texttt{ast\_edit}]).
 
 \subsubsection{Intention-to-Treat: Global Expected Diagnosability Gain}\label{sec:expected_fdg}
 
@@ -493,7 +492,7 @@ Inspection of persisted trial transcripts and differential oracle logs across bo
 
 \textbf{Case 1 (AST-Only Win): Isolating deleted control flow in \texttt{Lang-10}.}\\
 In \texttt{Lang-10} (\texttt{FastDateParser.\allowbreak escapeRegex}), the fix deleted a whitespace-collapsing branch inside \texttt{escapeRegex} that erroneously merged whitespace runs into \texttt{\textbackslash s*+}, as shown in Listing~\ref{lst:lang10}.
-\begin{lstlisting}[language=diff, float=htbp, label=lst:lang10, caption={Lang-10 raw diff vs. location-tagged GumTree AST edit script (\texttt{data/results\_fix2/case\_studies.md}).}]
+\begin{lstlisting}[language=diff, basicstyle=\ttfamily\scriptsize, float=htbp, label=lst:lang10, caption={Lang-10 raw diff vs. location-tagged GumTree AST edit script (\texttt{data/results\_fix2/case\_studies.md}).}]
 --- Raw git diff (Control) ---
      private static StringBuilder escapeRegex(StringBuilder regex, String value, boolean unquote) {
 -        boolean wasWhite= false;
@@ -514,7 +513,7 @@ File: src/main/java/org/apache/commons/lang3/time/FastDateParser.java
 Enclosing Method: escapeRegex
 AST Edit Operations (3):
   1. DELETE VariableDeclarationStatement :: `boolean wasWhite= false;` [pre-fix line 304]
-  2. DELETE IfStatement :: `if(Character.isWhitespace(c)) { if(!wasWhite) { wasWhite= true; regex.append("\\s*+"); } continue; }` [pre-fix lines 307-313]
+  2. DELETE IfStatement :: `if(Character.isWhitespace(c)) ...` [pre-fix lines 307-313]
   3. DELETE ExpressionStatement :: `wasWhite= false;` [pre-fix line 314]
 \end{lstlisting}
 Both arms received the inlined \texttt{escapeRegex} method body (lines 303--343) and issued one \texttt{get\_context} call (lines 250--380) and one \texttt{run\_test} attempt.
@@ -523,7 +522,7 @@ Guided directly to lines 304--314, the Treatment agent constructed a public \tex
 
 \textbf{Case 2 (Math Raw-Only Win): Tree-rewrite verbosity on a one-line delegation in \texttt{Math-63}.}\\
 In \texttt{Math-63} (\texttt{MathUtils.equals(double, double)}), a single-line repair replaced inline \texttt{NaN}/\texttt{==} logic with a delegation to the 1-ULP overload \texttt{equals(x, y, 1)} (Listing~\ref{lst:math63}).
-\begin{lstlisting}[language=diff, float=htbp, label=lst:math63, caption={Math-63 raw diff vs. location-tagged GumTree AST edit script (\texttt{data/results\_fix2/trials/}).}]
+\begin{lstlisting}[language=diff, basicstyle=\ttfamily\scriptsize, float=htbp, label=lst:math63, caption={Math-63 raw diff vs. location-tagged GumTree AST edit script (\texttt{data/results\_fix2/trials/}).}]
 --- Raw git diff (Control) ---
      public static boolean equals(double x, double y) {
 -        return (Double.isNaN(x) && Double.isNaN(y)) || x == y;
@@ -537,9 +536,9 @@ AST Edit Operations (14):
   3. MOVE SimpleName(Double) into MethodInvocation [pre-fix line 417]
   4. INSERT SimpleName(y) into METHOD_INVOCATION_ARGUMENTS [pre-fix line 417]
   5. INSERT NumberLiteral(1) into METHOD_INVOCATION_ARGUMENTS [pre-fix line 417]
-  6--14. DELETE METHOD_INVOCATION_RECEIVER (`Double`), SimpleName(`isNaN`), ... `x == y` [pre-fix line 417]
+  6-14. DELETE METHOD_INVOCATION_RECEIVER (`Double`), ... `x == y` [pre-fix line 417]
 \end{lstlisting}
-The Control agent immediately read the single-line delegation in the raw diff, issued two \texttt{get\_context} calls (lines 380--560) to verify \texttt{MathUtils.\allowbreak equals(double, double, int)}, and constructed a 1-attempt test checking \texttt{1.0d} and \texttt{Math.nextAfter(1.0d, Double.POSITIVE\_INFINITY)} (\texttt{VALID\_\allowbreak ASSERTION}, $\text{FDG} = 0.4962$, improving fault rank $2 \to 1$, $\Delta\text{AP} = +0.5000$).
+The Control agent immediately read the single-line delegation in the raw diff, issued two \texttt{get\_context} calls (lines 380--470 and 470--560) to verify \texttt{MathUtils.\allowbreak equals(double, double, int)}, and constructed a 1-attempt test checking \texttt{1.0d} and \texttt{Math.nextAfter(1.0d, Double.POSITIVE\_INFINITY)} (\texttt{VALID\_\allowbreak ASSERTION}, $\text{FDG} = 0.4962$, improving fault rank $2 \to 1$, $\Delta\text{AP} = +0.5000$).
 Conversely, GumTree matched the pre-fix \texttt{Double.isNaN(x)} call to the post-fix \texttt{equals(x, y, 1)} node, inflating a one-line substitution into 14 fragmented \texttt{MOVE}/\texttt{UPDATE}/\texttt{INSERT}/\texttt{DELETE} actions without assembling the resulting call cleanly; skipping \texttt{get\_context} (0 calls), the \texttt{ast\_edit} agent misinterpreted the rewrite as adopting \texttt{Double.equals} semantics distinguishing \texttt{+0.0} and \texttt{-0.0}, failing on both checkouts (\texttt{FAIL\_FAIL}).
 
 \textbf{Case 3 (Math Raw-Only Win via Signature Visibility): \texttt{Math-8}.}\\
@@ -548,7 +547,7 @@ Visible directly in the unified diff hunk, this signature change led Control to 
 By contrast, although Treatment received line~181 in both its inlined pre-fix method and a \texttt{get\_context(1, 260)} read (in addition to a \texttt{SECURITY\_ERROR}-blocked lookup into \texttt{src/test}), its AST edit script surfaced \texttt{UPDATE SimpleName: T -> Object} without an explicit return-type hunk header, leading Treatment to declare \texttt{Number[] out = dist.sample(2);}, compile against pre-fix \texttt{T[]}, and fail post-fix with \texttt{COMPILE\_ERROR}.
 
 \textbf{Case 4 (Pilot-to-Rerun Literal Recovery and Out-of-Method Line Tags): \texttt{Math-45}, \texttt{Lang-13}, and \texttt{Math-61}.}\\
-In the earlier lossy-AST pilot (\texttt{configs/pilot\_65.yaml}), \texttt{Math-45} (\texttt{OpenMapRealMatrix}) stripped \texttt{Integer.MAX\_VALUE} and \texttt{NumberIsTooLargeException} down to bare \texttt{INSERT IfStatement into Block}, causing Treatment (\texttt{ast\_edit}) to guess \texttt{new OpenMapRealMatrix(0, 0)} (\texttt{FAIL\_FAIL}). In \texttt{results\_fix2}, offset-based literal recovery restored those literals in Treatment's AST script, enabling Treatment---like Control---to produce a 1-attempt \texttt{VALID\_ASSERTION} BRT with identical $\text{FDG} = 0.5050$.
+In the earlier lossy-AST pilot (\texttt{configs/pilot\_65.yaml}), \texttt{Math-45} (\texttt{OpenMapRealMatrix}) stripped \texttt{Integer.\allowbreak MAX\_VALUE} and \texttt{Number\allowbreak Is\allowbreak Too\allowbreak Large\allowbreak Exception} down to bare \texttt{INSERT IfStatement into Block}, causing Treatment (\texttt{ast\_edit}) to guess \texttt{new OpenMapRealMatrix(0, 0)} (\texttt{FAIL\_FAIL}). In \texttt{results\_fix2}, offset-based literal recovery restored those literals in Treatment's AST script, enabling Treatment---like Control---to produce a 1-attempt \texttt{VALID\_ASSERTION} BRT with identical $\text{FDG} = 0.5050$.
 Similarly, pre-fix location tags directed \texttt{ast\_edit} to out-of-method edits in \texttt{Lang-13} (\texttt{get\_context} lines 200--330 covering lines 239 and 268--269, yielding \texttt{VALID\_EXCEPTION} in 1 attempt vs.\ 4 in \texttt{raw\_diff}, alongside one \texttt{SECURITY\_ERROR}-blocked \texttt{src/test} query) and \texttt{Math-61} (\texttt{get\_context} lines 1--140 covering line~22, yielding \texttt{VALID\_ASSERTION} vs.\ \texttt{VALID\_EXCEPTION} in \texttt{raw\_diff}).
 
 \subsection{Master Experimental Synthesis}\label{sec:summary_master}
@@ -563,7 +562,7 @@ Table~\ref{tab:summary_master} synthesizes our finalized empirical results acros
 
 \subsection{Internal Validity}\label{sec:internal_validity}
 \begin{itemize}[leftmargin=*]
-  \item \textbf{Information leakage and tool isolation:} Post-fix source code and developer triggering tests were isolated from agent tools via path confinement and physical method stubbing, verified across all 75 pre-fix checkouts (\texttt{scripts/verify\_isolation.py}). Although executed Java tests run without an OS-level filesystem sandbox, an earlier audit of 323 attempts found zero external file or process accesses, and \texttt{run\_experiment.py} deletes any post-fix checkout before running trials in unique per-trial directories (zero collisions across 150 trials). Only 2 of 208 \texttt{get\_context} calls targeted \texttt{src/test} paths (both in \texttt{ast\_edit}), and both were blocked by \texttt{PrefixSandbox.get\_context()} with zero test leakage. Note also that \texttt{data/curated\_bugs\_tagged.json} preserved the original Control diff headers from \texttt{curated\_bugs\_clean.json} so that only AST location tags changed between runs.
+  \item \textbf{Information leakage and tool isolation:} Post-fix source code and developer triggering tests were isolated from agent tools via path confinement and physical method stubbing, verified across all 75 pre-fix checkouts (\texttt{scripts/verify\_isolation.py}). Although executed Java tests run without an OS-level filesystem sandbox, auditing all 315 test-execution attempts across the 150 trials confirmed zero accesses to external files or processes, and \texttt{run\_experiment.py} deletes any post-fix checkout before running trials in unique per-trial directories (zero collisions across 150 trials). Only 2 of 208 \texttt{get\_context} calls targeted \texttt{src/test} paths (both in \texttt{ast\_edit}), and both were blocked by \texttt{PrefixSandbox.get\_context()} with zero test leakage. Note also that \texttt{data/curated\_bugs\_tagged.json} preserved the original Control \texttt{raw\_diff} strings from \texttt{curated\_bugs\_clean.json} (which retain the pre-patch \texttt{diff --git aa/... bb/...} path-prefix artifact) so that only AST location tags changed between runs.
   \item \textbf{Decoding parameters, single-repeat design ($k=1$), and tokenizers:} Logged request metadata confirms all 150 \texttt{gpt-5.2} trials ran with \texttt{temperature = 0.0} and \texttt{reasoning\_effort = "none"} with zero parameter fallbacks. However, using $k=1$ repeat per cell provides no variance estimate on discordant RQ1 outcomes given residual API nondeterminism. While BPE tokenizers encode unified diff symbols differently from AST headers, 96.6\% of the observed token gap stemmed from multi-turn retry accumulation rather than opening prompt length.
   \item \textbf{Confounded pilot-to-rerun comparison:} Because our 75-bug rerun simultaneously updated the model (\texttt{gpt-4o} $\to$ \texttt{gpt-5.2}), bug cohort (65 $\to$ 75 bugs), AST normalizer, and method inlining, it cannot causally isolate the normalizer's individual effect from the other protocol changes.
   \item \textbf{Strict experimental control and execution completeness:} System prompts, tool schemas, inlined method bodies, and retry budgets were identical across arms within each study, and exponential retry backoff eliminated the API quota aborts seen in the pilot (0 aborts across 150 trials).
@@ -573,7 +572,7 @@ Table~\ref{tab:summary_master} synthesizes our finalized empirical results acros
 \begin{itemize}[leftmargin=*]
   \item \textbf{Diagnostic metrics:} We evaluated diagnostic utility using both theoretical FDG (Ochiai and DStar $*=2$) and realized fault localization metrics ($\Delta\text{AP}$, $\Delta\text{acc@}n$).
   \item \textbf{Baseline suite composition:} Rather than using failing trigger tests alone~\citep{an2022fdg}, our primary FDG evaluation uses a deterministic 50-test seed-42 passing+failing baseline alongside all triggering tests so that Ochiai scores avoid complete ties; \Cref{sec:res_rq2} reports both this baseline and the trigger-tests-only baseline over the same 55 spectra.
-  \item \textbf{Wide intervals and zero-inflated FDG differences:} In RQ1, 16--20 discordant pairs yield paired 95\% CIs spanning roughly 21--23 pp, too wide to establish equivalence. In RQ2, 21/28 strict pairs produced $\Delta\text{FDG} = 0$ because valid single-method tests execute identical statements; we report exact win/tie/loss counts and non-parametric intervals without claiming equivalence.
+  \item \textbf{Wide intervals and zero-inflated FDG differences:} In RQ1, 16--20 discordant pairs yield paired 95\% CIs spanning roughly 20--23 pp, too wide to establish equivalence. In RQ2, 21/28 strict pairs produced $\Delta\text{FDG} = 0$ because valid single-method tests execute identical statements; we report exact win/tie/loss counts and non-parametric intervals without claiming equivalence.
 \end{itemize}
 
 \subsection{External Validity}
@@ -609,14 +608,13 @@ For efficiency, adding pre-fix line tags neutralized first-turn context-navigati
   \item \textbf{Controlled Same-Model Normalizer Ablation:} Running a paired ablation on \texttt{gpt-5.2} over the same 75-bug cohort comparing the original lossy normalizer against the patched literal-preserving normalizer (holding upfront method inlining constant) will causally isolate the AST normalizer's individual contribution.
   \item \textbf{Multi-Repeat Variance and Cross-Family Model Generalization:} Extending the 75-bug \texttt{configs/experiment\_fix2.yaml} harness with multi-seed repeats (\texttt{repeats > 1}) and cross-family evaluation across Anthropic Claude 3.5 Sonnet, DeepSeek-Coder-V2, and Qwen 2.5 Coder will quantify stochastic variance on discordant pairs and separate tokenizer priors from structural reasoning.
   \item \textbf{Multi-SWE-bench Containerized Evaluation:} Executing our 18 curated recent (post-Defects4J) Java PRs (\texttt{data/multi\_swe\_java.json}, 7 repositories) across per-repository Docker sandboxes, after tightening Filter~3 to enforce strict pre- and post-fix single-method span containment, will quantify contamination-free generalization beyond Defects4J.
-  \item \textbf{Experimental Evaluation of the Hybrid Representation (HyRep-BRT):} Our 75-bug findings show that \emph{syntax trees clarify structural edit operations (\texttt{Lang-10}), while unified diffs preserve surrounding signatures and concise expressions (\texttt{Math-63}, \texttt{Math-8}) with fewer retry attempts and lower overall multi-turn token consumption}. Rather than forcing a binary trade-off between textual diffs and AST edit scripts, we prototyped a \emph{Hybrid Change Representation} (\textbf{HyRep-BRT}) in \texttt{src/ast\_diff/hyrep.py} that cancels balanced \texttt{TypeDeclaration} header noise, preserves verbatim unified diff hunks, and annotates added lines with syntactic node tags (Listing~\ref{lst:hyrep}).
-\begin{lstlisting}[language=diff, float=htbp, label=lst:hyrep, caption={HyRep-BRT hybrid representation prototype (un-evaluated conceptual format).}]
+  \item \textbf{Experimental Evaluation of the Hybrid Representation (HyRep-BRT):} Our 75-bug findings show that \emph{syntax trees clarify structural edit operations (\texttt{Lang-10}), while unified diffs preserve surrounding signatures and concise expressions (\texttt{Math-63}, \texttt{Math-8}) with fewer retry attempts and lower overall multi-turn token consumption}. Rather than forcing a binary trade-off between textual diffs and AST edit scripts, we prototyped a \emph{Hybrid Change Representation} (\textbf{HyRep-BRT}) in \texttt{src/ast\_diff/hyrep.py} that cancels balanced \texttt{TypeDeclaration} header noise, preserves verbatim unified diff hunks, and annotates added lines with syntactic node tags (Listing~\ref{lst:hyrep}). Unit-tested in \texttt{tests/\allowbreak test\_hyrep.py} and selectable via \texttt{-{}-conditions hyrep}, HyRep-BRT has not yet been evaluated in live LLM trials and remains a hypothesis for future controlled ablation alongside non-lossy AST scripts and raw diffs.
+\begin{lstlisting}[language=diff, basicstyle=\ttfamily\scriptsize, float=htbp, label=lst:hyrep, caption={HyRep-BRT hybrid representation prototype (un-evaluated conceptual format).}]
 @@ -204,3 +204,3 @@ [AST: UPDATE InfixExpression: `raw` -> `guarded`]
 - if (ptr >= inputEnd) {
 + if (ptr >= inputEnd || ptr < 0) {  // [AST-Node: IfStatement -> InfixExpression (OR)]
       return false;
 \end{lstlisting}
-Unit-tested in \texttt{tests/\allowbreak test\_hyrep.py} and selectable via \texttt{-{}-conditions hyrep}, HyRep-BRT has not yet been evaluated in live LLM trials and remains a hypothesis for future controlled ablation alongside non-lossy AST scripts and raw diffs.
 \end{enumerate}
 
 %% ============================================================
@@ -637,7 +635,9 @@ I also thank the COINSE Lab at the School of Computing, KAIST, for fostering an 
 API compute and execution infrastructure were independently supported by the author.
 
 %% ============================================================
+{\sloppy
 \bibliography{references}
+}
 %% ============================================================
 
 \end{document}

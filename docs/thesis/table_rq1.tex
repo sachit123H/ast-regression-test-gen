@@ -1,16 +1,22 @@
 \begin{table}[t]
 \centering
-\small
-\caption{RQ1: Bug-Reproducing Test Validity --- Raw Diff (Control) vs. AST Edit Script (Treatment), $N=75$.}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{RQ1: Bug-Reproducing Test Validity --- Raw Diff (Control) vs.\ AST Edit Script (Treatment), $N=75$, including per-arm 95\% Wilson CIs and paired-difference ($\Delta = \text{AST} - \text{Raw}$) 95\% Wald and Newcombe Method~10 score CIs.}
 \label{tab:rq1_validity}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{lrrrrr}
+\begin{tabular}{@{}lrrrrrrr@{}}
 \toprule
-Validity Criterion & Raw Diff (95\% CI) & AST Edit Script (95\% CI) & $\Delta$ (95\% Wald CI) & Both Valid & McNemar $p$ \\
+\begin{tabular}[b]{@{}l@{}}Validity\\Criterion\end{tabular} &
+\begin{tabular}[b]{@{}r@{}}Raw Diff\\(95\% Wilson)\end{tabular} &
+\begin{tabular}[b]{@{}r@{}}AST Edit\\(95\% Wilson)\end{tabular} &
+\begin{tabular}[b]{@{}r@{}}$\Delta$\\(pp)\end{tabular} &
+\begin{tabular}[b]{@{}r@{}}95\% Wald\\CI\end{tabular} &
+\begin{tabular}[b]{@{}r@{}}Newcombe\\95\% CI\end{tabular} &
+Both &
+\begin{tabular}[b]{@{}r@{}}McNemar\\$p$\end{tabular} \\
 \midrule
-Strict Assertion-Only (Primary) & 50.7\% [39.6, 61.7] & 45.3\% [34.6, 56.5] & -5.3 pp [-15.7, +5.1] & 28 & 0.4545 \\
-Differential Fail/Pass (Secondary) & 65.3\% [54.0, 75.1] & 54.7\% [43.5, 65.4] & -10.7 pp [-22.1, +0.8] & 35 & 0.1153 \\
+Strict (Primary) & 50.7\% [39.6, 61.7] & 45.3\% [34.6, 56.5] & $-5.3$ & $[-15.7, +5.1]$ & $[-15.3, +4.9]$ & 28 & 0.4545 \\
+LIBRO (Secondary) & 65.3\% [54.0, 75.1] & 54.7\% [43.5, 65.4] & $-10.7$ & $[-22.1, +0.8]$ & $[-21.6, +0.8]$ & 35 & 0.1153 \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
 \end{table}
